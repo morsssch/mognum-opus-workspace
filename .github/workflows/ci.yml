@@ -21,11 +21,16 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
-      - name: Build and initialize the production image
+      - name: Build and start the production image
         run: |
           archive=$(mktemp -d)
           (umask 077; git archive HEAD | tar -x -C "$archive")
-          docker build -t workspace-ci "$archive"
-          docker run --rm --read-only --tmpfs /data:rw,uid=1000,gid=1000,mode=0700 \
-            -e PUBLIC_ORIGIN=https://workspace.example.test -e OWNER_PASSWORD=isolated-ci-example \
-            workspace-ci node server.mjs --init-db
+          export MOGNUM_RELEASE=ci MOGNUM_PORT=4799
+          export MOGNUM_DATA_DIR="$archive/data" MOGNUM_ENV_FILE="$archive/ci.env"
+          sudo install -d -m 0700 -o 1000 -g 1000 "$MOGNUM_DATA_DIR"
+          printf '%s\n' PUBLIC_ORIGIN=https://workspace.example.test OWNER_PASSWORD=isolated-ci-example > "$MOGNUM_ENV_FILE"
+          compose() { docker compose -p workspace-ci -f "$archive/compose.yaml" "$@"; }
+          trap 'compose down' EXIT
+          compose build workspace
+          compose run --rm --no-deps -T workspace node server.mjs --init-db
+          compose up -d --no-build --wait --wait-timeout 45 workspace

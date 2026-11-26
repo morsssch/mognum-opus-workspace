@@ -24,7 +24,15 @@ services:
     restart: unless-stopped
     stop_grace_period: 35s
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4780/health',{headers:{host:new URL(process.env.PUBLIC_ORIGIN).host},signal:AbortSignal.timeout(2000)}).then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          const req = require('node:http').get('http://127.0.0.1:4780/health',
+          {headers:{host:new URL(process.env.PUBLIC_ORIGIN).host}},
+          res=>{res.resume();process.exitCode=res.statusCode===200?0:1});
+          req.setTimeout(2000,()=>req.destroy()).on('error',()=>{process.exitCode=1});
       interval: 5s
       timeout: 3s
       retries: 5

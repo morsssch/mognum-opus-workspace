@@ -23,10 +23,12 @@ jobs:
       - run: npm run test:browser
       - name: Build and start the production image
         run: |
-          archive=$(mktemp -d)
+          fixture=$(mktemp -d)
+          archive="$fixture/source"
+          mkdir "$archive"
           (umask 077; git archive HEAD | tar -x -C "$archive")
           export MOGNUM_RELEASE=ci MOGNUM_PORT=4799
-          export MOGNUM_DATA_DIR="$archive/data" MOGNUM_ENV_FILE="$archive/ci.env"
+          export MOGNUM_DATA_DIR="$fixture/data" MOGNUM_ENV_FILE="$fixture/ci.env"
           sudo install -d -m 0700 -o 1000 -g 1000 "$MOGNUM_DATA_DIR"
           printf '%s\n' PUBLIC_ORIGIN=https://workspace.example.test OWNER_PASSWORD=isolated-ci-example > "$MOGNUM_ENV_FILE"
           compose() { docker compose -p workspace-ci -f "$archive/compose.yaml" "$@"; }

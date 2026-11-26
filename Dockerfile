@@ -9,11 +9,11 @@ RUN npm run build && npm test && npm run test:mcp-client
 FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS runtime
 WORKDIR /app
 ENV NODE_ENV=production PORT=4780 BIND=0.0.0.0 DB_PATH=/data/workspace.sqlite
-COPY --from=build /app/dist/client ./dist/client
-COPY --from=build /app/server.mjs ./
-COPY --from=build /app/lib ./lib
-COPY --from=build /app/ops/backup.mjs ./ops/backup.mjs
-COPY --from=build /app/src/shared/lib/task-prompts.mjs ./src/shared/lib/task-prompts.mjs
+COPY --from=build --chown=node:node /app/dist/client ./dist/client
+COPY --from=build --chown=node:node /app/server.mjs ./
+COPY --from=build --chown=node:node /app/lib ./lib
+COPY --from=build --chown=node:node /app/ops/backup.mjs ./ops/backup.mjs
+COPY --from=build --chown=node:node /app/src/shared/lib/task-prompts.mjs ./src/shared/lib/task-prompts.mjs
 USER node
 EXPOSE 4780
 CMD ["node","server.mjs"]

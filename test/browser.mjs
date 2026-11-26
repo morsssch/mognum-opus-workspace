@@ -46,7 +46,9 @@ async function audit(page,label) {
 }
 async function nav(page,name) {
   const navigation=page.getByRole('navigation',{name:'Разделы'});
-  if (!await navigation.isVisible()) await button(page,'Разделы').click();
+  const toggle=button(page,'Разделы');
+  await navigation.or(toggle).first().waitFor();
+  if (!await navigation.isVisible()) await toggle.click();
   await navigation.getByRole('link',{name,exact:name!=='Входящие'}).click();
 }
 async function choose(page,name,label) {

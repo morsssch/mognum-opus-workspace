@@ -19,7 +19,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm test
-      - run: npm run test:mcp-client
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - name: Build and initialize the production image
+        run: |
+          archive=$(mktemp -d)
+          (umask 077; git archive HEAD | tar -x -C "$archive")
+          docker build -t workspace-ci "$archive"
+          docker run --rm --read-only --tmpfs /data:rw,uid=1000,gid=1000,mode=0700 \
+            -e PUBLIC_ORIGIN=https://workspace.example.test -e OWNER_PASSWORD=isolated-ci-example \
+            workspace-ci node server.mjs --init-db

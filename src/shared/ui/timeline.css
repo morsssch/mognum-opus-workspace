@@ -1,0 +1,107 @@
+.inbox-tools {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  margin-block-end: var(--space-6);
+}
+
+.inbox-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  width: 100%;
+}
+.inbox-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.inbox-tab:hover {
+  color: var(--ink);
+  background: var(--surface);
+}
+.inbox-tab[aria-current='page'] {
+  color: var(--accent-strong);
+  background: var(--surface-raised);
+  font-weight: var(--weight-semibold);
+}
+.unseen-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 6px;
+  border-radius: var(--radius-full);
+  background: var(--theme-highlight);
+  color: var(--canvas);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.inbox-tools .search {
+  width: min(100%, 24rem);
+}
+
+.inbox-list {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.inbox-item {
+  --inbox-inset: var(--space-6);
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  overflow-wrap: anywhere;
+}
+
+article.inbox-item.entry-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-4) var(--inbox-inset);
+}
+
+.entry-row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.entry-row .entry-main > p {
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 600px) {
+  article.inbox-item.entry-row {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+}
+
+@media (max-width: 600px) {
+  .inbox-item {
+    --inbox-inset: var(--space-4);
+  }
+}
+
+
+
+.inbox-unread-dot {
+  display: inline-block;
+  width: var(--space-2);
+  height: var(--space-2);
+  margin-inline-start: var(--space-2);
+  vertical-align: 0.12em;
+  border-radius: var(--radius-full);
+  background: var(--theme-highlight);
+}

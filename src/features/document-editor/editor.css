@@ -1,0 +1,27 @@
+.article-editor { display:grid; gap:var(--space-4); }
+.editor-actions, .editor-controls { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-3); }
+.editor-actions h1 { margin:0 0 var(--space-1); font-size:clamp(1.35rem, 4vw, 2rem); }
+.editor-actions a { padding:var(--space-2) 0; }
+.editor-surface { min-width:0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-panel); }
+.editor-surface[data-dragging='true'] { border-color:var(--link); background:var(--surface-hover); }
+.editor-controls .segmented { flex-wrap:wrap; }
+.editor-source-label { min-width:0; display:grid; gap:var(--space-2); color:var(--muted); font-size:var(--text-sm); }
+.editor-source-label textarea, .editor-live > textarea { width:100%; resize:vertical; font:inherit; line-height:1.65; }
+.editor-source-label textarea { font-family:ui-monospace, SFMono-Regular, Consolas, monospace; }
+.editor-live { display:grid; gap:var(--space-2); }
+.editor-block { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:var(--space-2); align-items:start; border-radius:var(--radius-control); padding:var(--space-2); }
+.editor-block:hover, .editor-block:focus-within { background:var(--surface-hover); }
+.editor-block > .btn { opacity:0; }
+.editor-block:hover > .btn, .editor-block:focus-within > .btn { opacity:1; }
+.editor-block .article-body > :last-child { margin-bottom:0; }
+.editor-append { margin-block-start:var(--space-3); }
+.editor-publish-options > summary { list-style:none; cursor:pointer; padding-block:var(--space-2); }
+.editor-publish-options > label { margin-block-start:var(--space-3); }
+.editor-drop-hint { color:var(--muted); padding-block-end:var(--space-3); }
+.editor-save-state { color:var(--muted); font-size:var(--text-sm); }
+@media (hover:none) { .editor-block > .btn { opacity:1; } }
+@media (max-width:500px) {
+  .editor-surface { padding:var(--space-2); }
+  .editor-block { grid-template-columns:minmax(0, 1fr); }
+  .editor-block > .btn { opacity:1; justify-self:start; }
+}

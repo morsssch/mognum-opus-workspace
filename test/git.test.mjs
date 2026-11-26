@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp,rm,writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { preflight } from '../ops/preflight.mjs';
+
+test('Git preflight замечает отставание и локальные правки на настоящих репозиториях',async t => {
+  const root=await mkdtemp(join(tmpdir(),'mognum-git-'));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const origin=join(root,'bare');
+  const local=join(root,'local');
+  const source=join(root,'source');
+  const git=(cwd,...args)=>execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
+  git(root,'init','--bare','--initial-branch=develop',origin);
+  git(root,'clone',origin,source);
+  for (const [key,value] of [['user.name','Local check'],['user.email','mognum@example.invalid'],['commit.gpgSign','false']]) git(source,'config',key,value);
+  await writeFile(join(source,'game.txt'),'первый заброс');
+  git(source,'add','.');
+  git(source,'commit','-m','Initial test fixture');
+  git(source,'push','origin','develop');
+  git(root,'clone',origin,local);
+  const expected='andrey/T-001-work-1';
+  git(local,'switch','-c',expected);
+  assert.equal(preflight({cwd:local,base:'develop',expected}).warnings.length,0);
+  await writeFile(join(source,'game.txt'),'новая версия');
+  git(source,'commit','-am','Advance testing base');
+  git(source,'push','origin','develop');
+  await writeFile(join(local,'working.txt'),'не потерять');
+  const head=git(local,'rev-parse','HEAD');
+  const report=preflight({cwd:local,base:'develop',expected});
+  assert.ok(report.warnings.some(msg=>msg.includes('новых коммитов')));
+  assert.ok(report.warnings.some(msg=>msg.includes('локальные изменения')));
+  assert.equal(git(local,'rev-parse','HEAD'),head);
+  assert.equal(git(local,'status','--short').trim(),'?? working.txt');
+});

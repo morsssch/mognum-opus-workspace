@@ -1,0 +1,15 @@
+.local/
+.env
+node_modules/
+test-results/
+.DS_Store
+dist/
+.env.*
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+*.pem
+*.key

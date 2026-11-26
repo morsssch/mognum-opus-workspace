@@ -1,0 +1,113 @@
+.attachments {
+  display: flex;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  min-width: 0;
+  gap: var(--space-2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  list-style: none;
+  margin: 0;
+  padding: var(--space-1) var(--space-1) var(--space-2);
+}
+
+.attachments > li {
+  flex: 0 0 11rem;
+  min-width: 0;
+}
+.attachment-preview,
+.attachment-download {
+  display: block;
+  overflow: hidden;
+  margin: 0;
+  background: var(--surface-raised);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+}
+
+.attachment-preview > a { display: block; }
+.attachment-preview img,
+.attachment-file-icon {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: var(--control);
+}
+.attachment-preview img {
+  display: block;
+  object-fit: cover;
+}
+.attachment-file-icon .icon {
+  color: var(--muted-strong);
+}
+.attachment-preview figcaption a,
+.attachment-name {
+  display: block;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+.attachment-preview a:focus-visible {
+  outline-offset: calc(-1 * var(--space-1));
+}
+
+.attachment-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--control);
+  cursor: zoom-in;
+}
+.attachment-open:focus-visible {
+  position: relative;
+  outline-offset: calc(-1 * var(--space-1));
+}
+dialog.image-viewer {
+  width: min(70rem, calc(100% - var(--space-6)));
+  max-width: none;
+  max-height: calc(100% - var(--space-6));
+}
+.image-viewer-content {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+.image-viewer-header,
+.image-viewer-actions,
+.image-viewer-pages {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.image-viewer-header {
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.image-viewer-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.image-viewer-pages {
+  margin-inline-end: auto;
+  color: var(--muted-strong);
+  font-variant-numeric: tabular-nums;
+}
+.image-viewer-stage {
+  display: grid;
+  place-items: center;
+  background: var(--canvas);
+  border-radius: var(--radius-control);
+  min-height: var(--space-12);
+}
+.image-viewer-stage img {
+  display: block;
+  width: 100%;
+  height: min(66dvh, 48rem);
+  object-fit: contain;
+}

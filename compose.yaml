@@ -1,0 +1,36 @@
+services:
+  workspace:
+    image: "mognum-opus-workspace:${MOGNUM_RELEASE:?Set MOGNUM_RELEASE}"
+    build: .
+    env_file: "${MOGNUM_ENV_FILE:?Set MOGNUM_ENV_FILE}"
+    environment:
+      NODE_ENV: production
+      PORT: "4780"
+      BIND: "0.0.0.0"
+      DB_PATH: /data/workspace.sqlite
+      REQUIRE_EXISTING_DB: "1"
+    ports:
+      - "127.0.0.1:${MOGNUM_PORT:-4780}:4780"
+    volumes:
+      - type: bind
+        source: "${MOGNUM_DATA_DIR:?Set MOGNUM_DATA_DIR}"
+        target: /data
+        bind:
+          create_host_path: false
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 35s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4780/health',{headers:{host:new URL(process.env.PUBLIC_ORIGIN).host},signal:AbortSignal.timeout(2000)}).then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

@@ -1,0 +1,100 @@
+.work-report,
+.work-report-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.work-report .task-section-heading {
+  margin-bottom: 0;
+}
+
+.report-files ul {
+  margin: 0;
+  padding-inline-start: var(--space-6);
+}
+
+.report-mentions .tick {
+  margin: var(--space-2);
+}
+
+.task-file-drop {
+  padding: var(--space-4);
+  border: 1px dashed var(--button-border);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+
+.task-file-drop[data-dragging='true'] {
+  border-color: var(--accent);
+  background: var(--surface-raised);
+}
+
+.pending-attachments {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.pending-attachments li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-2);
+  background: var(--surface-raised);
+  border-radius: var(--radius-control);
+}
+.pending-attachments li > span { overflow-wrap: anywhere; }
+
+dialog:has(.review-dialog-content) {
+  --dialog-pad: var(--space-5);
+  max-width: min(32rem, calc(100% - var(--space-7)));
+}
+.review-dialog-content,
+.review-dialog-context {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.review-dialog-heading h3 {
+  margin-block-end: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.review-dialog-meta,
+.review-dialog-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+.review-dialog-links {
+  font-size: var(--text-sm);
+}
+.review-dialog-links .btn {
+  padding-inline: 0;
+}
+.review-dialog-details {
+  background: var(--surface-raised);
+  border-radius: var(--radius-control);
+}
+.review-dialog-context {
+  padding: 0 var(--space-3) var(--space-3);
+  overflow-wrap: anywhere;
+}
+.review-dialog-content textarea {
+  min-height: 0;
+}
+
+
+.report-kept-files {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+.report-kept-files .tick {
+  overflow-wrap: anywhere;
+}

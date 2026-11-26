@@ -1,0 +1,210 @@
+.shell {
+  display: grid;
+  grid-template-columns: clamp(220px, 19vw, 276px) minmax(0, 1fr);
+  min-height: 100vh;
+}
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-8) var(--space-4) var(--space-5);
+  background: var(--rail);
+  color: var(--rail-text);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.sidebar-brand {
+  padding-inline: var(--space-3);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: var(--weight-bold);
+  font-size: 1.38rem;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  background: currentColor;
+  mask: url('../../shared/ui/assets/mognum-logo.svg?no-inline') center / contain no-repeat;
+}
+.brand:hover {
+  color: var(--link);
+}
+.nav-meta {
+  margin-top: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.nav-meta.is-partial {
+  color: var(--status-warning);
+}
+.sidebar nav {
+  display: grid;
+  gap: var(--space-1);
+}
+.sidebar nav a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--muted-strong);
+  font-size: 0.94rem;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.sidebar nav a > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sidebar nav a .icon {
+  color: var(--muted);
+}
+.sidebar nav a:hover {
+  color: var(--ink);
+  background: var(--surface);
+}
+.sidebar nav a[aria-current='page'] {
+  color: var(--ink);
+  background: var(--canvas);
+  font-weight: var(--weight-semibold);
+}
+.sidebar nav a[aria-current='page'] .icon {
+  color: var(--ink);
+}
+.nav-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+}
+.nav-unseen {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 6px;
+  border-radius: var(--radius-full);
+  background: var(--theme-highlight);
+  color: var(--canvas);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+}
+.sidebar-end {
+  margin-top: auto;
+  padding-top: var(--space-4);
+}
+.account-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-1);
+}
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-2);
+  font-size: var(--text-sm);
+}
+.account small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: var(--radius-full);
+  width: 36px;
+  height: 36px;
+  color: var(--ink);
+  background: var(--accent-pale);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+.sidebar .btn.quiet {
+  color: var(--ink-secondary);
+}
+.sidebar .btn.quiet:hover:not(:disabled) {
+  background: var(--surface);
+}
+.account-row + .btn {
+  margin-top: var(--space-1);
+}
+.mobile-bar {
+  display: none;
+}
+main {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: var(--space-8) clamp(var(--space-5), 3vw, var(--space-12)) var(--space-10);
+  min-width: 0;
+}
+.workspace-main {
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  min-height: calc(100vh - 2 * var(--space-4));
+  margin: var(--space-4) var(--space-4) var(--space-4) 0;
+  border-radius: var(--radius-frame);
+  padding: clamp(var(--space-5), 2.4vw, var(--space-9));
+  background: var(--canvas);
+}
+.workspace-main:focus {
+  outline: none;
+}
+.intro {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+.intro p {
+  margin-top: var(--space-2);
+  color: var(--muted);
+  max-width: 70ch;
+  font-size: 0.92rem;
+}
+.intro > .status-label {
+  margin-bottom: var(--space-1);
+}
+.group,
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.sync-partial {
+  display: block;
+}
+.mobile-brand {
+  min-width: 0;
+}
+.mobile-bar .brand-mark {
+  width: 26px;
+  height: 26px;
+}

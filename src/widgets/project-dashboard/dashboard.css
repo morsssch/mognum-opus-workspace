@@ -1,0 +1,111 @@
+.project-dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+  max-width: 82rem;
+}
+.dashboard-column {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: var(--space-4);
+}
+.panel.dashboard-panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+.dashboard-panel .section-header h2 {
+  color: var(--muted-strong);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+.dashboard-current {
+  container-type: inline-size;
+}
+.dashboard-current-content,
+.dashboard-current-copy {
+  display: grid;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.dashboard-current-copy {
+  gap: var(--space-1);
+}
+.dashboard-current .dashboard-current-copy h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.25;
+}
+.dashboard-task-description {
+  max-width: 50ch;
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: var(--text-sm);
+}
+.dashboard-current-copy .row-meta:last-child {
+  margin-block-start: var(--space-1);
+}
+@container (min-width: 29rem) {
+  .dashboard-current-content {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+.dashboard-counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dashboard-counts a {
+  display: grid;
+  align-content: start;
+  gap: var(--space-half);
+  min-height: 100%;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+}
+.dashboard-counts a:hover {
+  background: var(--surface-hover);
+}
+.dashboard-counts span {
+  color: var(--muted-strong);
+  font-size: var(--text-sm);
+}
+.dashboard-counts strong {
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-release {
+  gap: var(--space-2) var(--space-3);
+}
+.dashboard-release strong {
+  color: var(--ink);
+  font-size: var(--text-lg);
+}
+.dashboard-column:empty {
+  display: none;
+}
+.project-dashboard:not(:has(.dashboard-column:not(:empty) + .dashboard-column:not(:empty))) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 1040px) {
+  .project-dashboard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 460px) {
+  .project-dashboard,
+  .dashboard-column {
+    gap: var(--space-3);
+  }
+  .dashboard-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -1,0 +1,1 @@
+export { TaskCategoryLabel } from '../index';

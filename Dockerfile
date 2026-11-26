@@ -1,0 +1,19 @@
+# syntax=docker/dockerfile:1
+FROM node:24-bookworm@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623 AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build && npm test && npm run test:mcp-client
+
+FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS runtime
+WORKDIR /app
+ENV NODE_ENV=production PORT=4780 BIND=0.0.0.0 DB_PATH=/data/workspace.sqlite
+COPY --from=build /app/dist/client ./dist/client
+COPY --from=build /app/server.mjs ./
+COPY --from=build /app/lib ./lib
+COPY --from=build /app/ops/backup.mjs ./ops/backup.mjs
+COPY --from=build /app/src/shared/lib/task-prompts.mjs ./src/shared/lib/task-prompts.mjs
+USER node
+EXPOSE 4780
+CMD ["node","server.mjs"]

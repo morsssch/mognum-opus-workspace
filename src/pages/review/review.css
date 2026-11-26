@@ -1,0 +1,27 @@
+.review-sections {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.review-sections > section > h2 {
+  margin-bottom: var(--space-3);
+}
+
+.review-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.review-other > summary {
+  width: fit-content;
+  padding-inline-start: 0;
+}
+
+.review-other[open] > summary {
+  margin-bottom: var(--space-3);
+}
+
+.review-sections .empty {
+  padding-inline: 0;
+}

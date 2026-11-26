@@ -1,0 +1,34 @@
+{
+  "name": "mognum-opus-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "npm run typecheck && vite build",
+    "start": "node server.mjs",
+    "demo": "node ops/demo.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "node --test test/browser.mjs",
+    "test:mcp-client": "node --test test/mcp-client.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "lucide-react": "^1.79.0",
+    "marked": "^17.0.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "playwright": "^1.65.1",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  }
+}

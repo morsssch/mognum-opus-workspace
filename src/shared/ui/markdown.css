@@ -1,0 +1,77 @@
+.prose {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.94rem;
+  line-height: 1.58;
+}
+.prose.rich {
+  white-space: normal;
+}
+.prose.rich p,
+.prose.rich ul {
+  white-space: normal;
+}
+.prose.rich h3 {
+  margin: 0.75em 0 0.3em;
+}
+.prose pre {
+  padding: var(--space-2);
+  background: var(--canvas);
+  border-radius: var(--radius-small);
+}
+.prose.rich h2,
+.prose.rich h3,
+.prose.rich h4,
+.prose.rich h5,
+.prose.rich h6 {
+  margin: 1em 0 0.3em;
+}
+.prose.rich h2:first-child,
+.prose.rich h3:first-child {
+  margin-top: 0;
+}
+.prose.rich blockquote {
+  margin: 0.7rem 0;
+  border-left: 3px solid var(--step-done);
+  padding: var(--space-1) var(--space-3);
+  color: var(--muted);
+}
+.prose.rich ul,
+.prose.rich ol {
+  margin-block: 0.55rem;
+}
+.article-body {
+  line-height: 1.64;
+  font-size: 0.97rem;
+}
+.article-body h2 {
+  margin-top: 1.35em;
+}
+.article-body h2,
+.article-body h3 {
+  scroll-margin-top: var(--space-4);
+}
+.table-scroll {
+  overflow-x: auto;
+  margin-block: 0.67rem;
+}
+.table-scroll table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 260px;
+  text-align: left;
+  font-size: 0.89rem;
+}
+.table-scroll th,
+.table-scroll td {
+  border-bottom: 1px solid var(--line);
+  padding: var(--space-2);
+  vertical-align: top;
+}
+.table-scroll thead {
+  background: var(--control);
+}
+
+.prose.rich a {
+  font-weight: var(--weight-semibold);
+}

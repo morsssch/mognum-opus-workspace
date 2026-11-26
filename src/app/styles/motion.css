@@ -1,0 +1,67 @@
+a,
+.btn,
+.task-card,
+.select-trigger,
+.select-option,
+details > summary,
+input,
+textarea {
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+.btn {
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.disclosure-icon,
+.select-trigger .icon {
+  transition: transform var(--duration-normal) var(--ease-out);
+}
+.field.floating .field-label {
+  transition:
+    top var(--duration-fast) var(--ease-out),
+    font-size var(--duration-fast) var(--ease-out);
+}
+.workspace-main > *,
+details[open] > :not(summary) {
+  animation: fade-in var(--duration-normal) var(--ease-out) both;
+}
+dialog[open] {
+  animation: fade-in var(--duration-normal) var(--ease-out) both;
+}
+.select-list:popover-open,
+.toast[data-visible='true'] {
+  animation: rise-in var(--duration-normal) var(--ease-out) both;
+}
+dialog[open]::backdrop {
+  animation: fade-in var(--duration-slow) var(--ease-out) both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-1));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn[data-pending='true']:not(.github-refresh)::before,
+  .github-refresh[data-pending='true'] .icon {
+    animation: none;
+  }
+  .btn:active:not(:disabled) {
+    transform: none;
+  }
+}

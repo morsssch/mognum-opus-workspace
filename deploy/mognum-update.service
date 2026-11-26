@@ -1,0 +1,9 @@
+[Unit]
+Description=Update MOGNUM OPUS from GitHub
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/mognum-opus/source/deploy/deploy.sh deploy

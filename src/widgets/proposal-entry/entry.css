@@ -1,0 +1,101 @@
+.inbox-item > summary {
+  display: grid;
+  grid-template-columns: var(--space-4) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  padding: var(--space-4) var(--inbox-inset);
+  line-height: 1.4;
+}
+
+.inbox-item > summary strong {
+  display: block;
+  font-size: var(--text-md);
+}
+
+.entry-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.entry-kind {
+  padding: var(--space-half) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  color: var(--ink-secondary);
+  font-weight: var(--weight-semibold);
+}
+
+.inbox-body {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--inbox-inset) var(--inbox-inset)
+    calc(var(--inbox-inset) + var(--space-6));
+  border-top: 1px solid var(--line-soft);
+}
+
+.entry-document {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.entry-document > .details > summary {
+  padding-inline-start: 0;
+}
+
+.entry-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.proposal-diff {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.proposal-diff > section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.proposal-diff pre {
+  flex: 1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: var(--space-4);
+  background: var(--surface-raised);
+  border-radius: var(--radius-control);
+}
+
+.entry-links:empty {
+  display: none;
+}
+
+.entry-actions {
+  padding-block-start: var(--space-4);
+  border-top: 1px solid var(--line-soft);
+}
+
+@media (max-width: 600px) {
+  .inbox-item > summary {
+    grid-template-columns: var(--space-4) minmax(0, 1fr);
+    row-gap: var(--space-2);
+  }
+  .inbox-item > summary > .status-label {
+    grid-column: 2;
+  }
+  .inbox-body {
+    padding-inline: var(--inbox-inset);
+  }
+  .proposal-diff {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,8 @@
+[Unit]
+Description=Create and verify a MOGNUM OPUS database backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/mognum-opus/source/deploy/deploy.sh backup

@@ -350,8 +350,8 @@ test('браузер: доска, возврат задачи, PR от ветк�
   await button(page,'Вернуть задачу').click();
   await button(page,'Взять задачу').waitFor();
   await button(page,'Взять задачу').click();
-  const toast = page.locator('.toast[data-visible=true] .btn');
-  if (await toast.count()) await toast.click();
+  await page.getByRole('status').getByText('Задача за вами. Можно скопировать промпт.',{exact:true}).waitFor();
+  await button(page,'Закрыть уведомление').click();
   await page.getByLabel('Комментарий',{exact:true}).fill('Плавность меню проверю с клавиатуры и мышью.');
   const discussion = page.locator('.task-discussion');
   await discussion.locator('summary').filter({hasText:'Упомянуть участников'}).click();

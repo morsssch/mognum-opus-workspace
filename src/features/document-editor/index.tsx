@@ -88,10 +88,10 @@ export function DocumentEditor({ doc, category, folder, importOnOpen }: {
         () => api('/inbox', { ...draft, type:'document', documentId:doc?.id,
           folderId:doc ? undefined : folder?.id, taskId:draft.taskId.trim() || null,
           reason:draft.reason }),
-        'Черновик отправлен во входящие.',
+        'Правка отправлена на рассмотрение.',
       );
       clearDraft(key);
-      navigate('inbox');
+      navigate('docs/changes');
     } catch (problem) {
       setError(errorMessage(problem));
     } finally {
@@ -171,7 +171,7 @@ export function DocumentEditor({ doc, category, folder, importOnOpen }: {
           onChange={(event) => update({ reason:event.target.value })} />
       </details>
       <p className="editor-save-state">{storageFailed ? 'Черновик не удалось сохранить в браузере. Скопируйте текст перед закрытием.' :
-        'Черновик хранится в браузере. Статья появится в библиотеке после утверждения во входящих.'}</p>
+        'Черновик хранится в браузере. Статья появится в библиотеке после утверждения в разделе «Правки документации».'}</p>
     </form>
   );
 }

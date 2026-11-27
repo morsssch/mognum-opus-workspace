@@ -7,9 +7,14 @@ import { checkPassword, fail, hash, imageContentType, need, now, openStore, pack
 import { createWorkspace } from './lib/workspace.mjs';
 import { createSync, githubApi } from './lib/github.mjs';
 import { createMcp } from './lib/mcp.mjs';
+import { mcpGuidePath } from './src/shared/lib/task-prompts.mjs';
 
 const cookies = value => /(?:^|;\s*)mognum_session=([A-Za-z0-9_-]{43})(?:;|$)/.exec(value ?? '')?.[1];
 const clientRoot = new URL('./dist/client/', import.meta.url);
+const guides = {
+  [mcpGuidePath]: './docs/ДЛЯ-АГЕНТА.md',
+  '/templates/game/AGENTS.md': './templates/game/AGENTS.md',
+};
 const mime = { '.js':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml' };
 function loadClient() {
   try {
@@ -67,7 +72,7 @@ export function assemble(opts) {
   }
   if (!binding) workspace.putSetting('projectBinding',{repoId,base});
   const sync = createSync(store, workspace, github, webhookSecret);
-  const rpc = createMcp(workspace, origin, sync);
+  const rpc = createMcp(workspace, origin, sync, opts.required);
   const bootstrap = get("SELECT id FROM members WHERE role='owner'");
   if (!bootstrap) {
     run("INSERT INTO members(id,name,role,github,password) VALUES('mors','Морс','owner',?,?)",
@@ -132,6 +137,11 @@ export function assemble(opts) {
       'Content-Type':asset.type.startsWith('text/') ? asset.type+'; charset=utf-8' : asset.type,
       'Cache-Control':path === '/' ? 'no-store' : 'public, max-age=31536000, immutable'
     });
+    if (method === 'GET' && Object.hasOwn(guides,path)) {
+      return finish(res,200,readFileSync(new URL(guides[path],import.meta.url)),{
+        'Content-Type':'text/plain; charset=utf-8', 'Cache-Control':'no-cache',
+      });
+    }
     if (method === 'GET' && path === '/health') return send(res,{ok:true});
     if (method === 'POST' && path === '/webhooks/github') {
       const result = sync.accept(headers,await bytes(req,2_000_000));
@@ -165,12 +175,13 @@ export function assemble(opts) {
       return send(res,{ok:true},200,{'Set-Cookie':cookie('',0)});
     }
     if (path === '/api/state' && method === 'GET') {
-      const tasks = workspace.tasks(), inbox = workspace.entriesFor(user);
+      const tasks = workspace.tasks(), {inbox,manualEntries} = workspace.submissions(user);
       const body = JSON.stringify({
         user,demo,repo,base, origin, people:workspace.people(), tasks,
-        docs:workspace.list('doc'), docFolders:workspace.documentFolders(), inbox,
+        docs:workspace.list('doc'), docFolders:workspace.documentFolders(), inbox, manualEntries,
         orphans:tech(user) ? workspace.orphans() : [], sync:sync.state(),
-        unseen:workspace.unseenCounts(user,tasks,inbox),
+        unseen:workspace.unseenCounts(user,inbox),
+        unseenReviews:workspace.unseenReviews(user,tasks),
         latestRelease:workspace.settings('latestVerifiedRelease') ?? null,
         taskCategories:workspace.settings('taskCategories') ?? []
       });

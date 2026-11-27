@@ -31,12 +31,18 @@ function Result({ task, result }: { task: Task; result: TaskComment }) {
   );
 }
 
-export function WorkReport({ task, onAdd, hasEditableReport }: { task: Task; onAdd: () => void; hasEditableReport: boolean }) {
+export function WorkReport({ task, onAdd, onOpenDraft, hasEditableReport }: {
+  task: Task; onAdd: () => void; onOpenDraft?: () => void; hasEditableReport: boolean;
+}) {
   const { snapshot, userName } = useWorkspaceView();
   const [result,...previous] = task.comments.filter((comment) => comment.result).reverse();
   const files = task.completed?.files ?? task.pr?.files ?? [];
+  const head = task.completed?.head ?? task.pr?.head ?? null;
+  const olderDrafts = snapshot.manualEntries.filter(entry => entry.type === 'result' &&
+    entry.state === 'pending' && entry.taskId === task.id && entry.by === snapshot.user.id &&
+    (task.archivedAt || task.assignee !== snapshot.user.id || entry.version?.attempt !== task.attempt || entry.version.head !== head));
   const canAdd = !task.archivedAt && snapshot.user.id === task.assignee;
-  if (!task.assignee && !result) return null;
+  if (!task.assignee && !result && !olderDrafts.length) return null;
 
   return (
     <Panel aria-labelledby="task-work-report" className="work-report">
@@ -44,7 +50,16 @@ export function WorkReport({ task, onAdd, hasEditableReport }: { task: Task; onA
         <h2 id="task-work-report">Отчёт о работе</h2>
         {canAdd && <Button variant="secondary" onClick={onAdd}>{hasEditableReport ? 'Редактировать отчёт' : 'Добавить отчёт'}</Button>}
       </header>
-      {result ? <Result task={task} result={result} /> : <p className="small muted">{hasEditableReport ? 'Черновик во входящих.' : 'Отчёта пока нет.'}</p>}
+      {result ? <Result task={task} result={result} /> : <p className="small muted">{onOpenDraft ? 'Есть черновик отчёта.' : 'Отчёта пока нет.'}</p>}
+      {canAdd && onOpenDraft && <Button onClick={onOpenDraft}>Просмотреть черновик отчёта</Button>}
+      {olderDrafts.map(entry => entry.type === 'result' && (
+        <details className="details" key={entry.id}>
+          <DisclosureSummary>Черновик прежней версии · {date(entry.at)}</DisclosureSummary>
+          <p className="small muted">Скопируйте нужный текст или вложения для нового отчёта.</p>
+          {entry.body && <Markdown source={entry.body} />}
+          <AttachmentList files={entry.attachments ?? []} />
+        </details>
+      ))}
       {files.length > 0 && (
         <details className="details report-files">
           <DisclosureSummary>Изменённые файлы в GitHub ({files.length})</DisclosureSummary>

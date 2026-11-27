@@ -6,7 +6,6 @@ export {
   columns,
   priorityOrder,
   priorityLabels,
-  hasInboxReview,
   isProtectedReviewFor,
   statuses,
 } from './model';

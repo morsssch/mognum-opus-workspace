@@ -350,7 +350,8 @@ function TaskContents({ task, actions, github, me, eligible }: TaskWorkflowProps
             </section>
           )}
         </Panel>
-        <WorkReport task={task} onAdd={actions.addResult} hasEditableReport={actions.hasEditableReport} />
+        <WorkReport task={task} onAdd={actions.addResult} hasEditableReport={actions.hasEditableReport}
+          onOpenDraft={actions.openReportDraft} />
         <Discussion task={task} onSend={actions.comment} />
       </div>
       <div className="stack">

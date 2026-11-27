@@ -17,3 +17,8 @@
 !test/*.mjs
 !examples/
 !examples/**
+!docs/
+!docs/ДЛЯ-АГЕНТА.md
+!templates/
+!templates/game/
+!templates/game/AGENTS.md

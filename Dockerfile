@@ -14,6 +14,8 @@ COPY --from=build --chown=node:node /app/server.mjs ./
 COPY --from=build --chown=node:node /app/lib ./lib
 COPY --from=build --chown=node:node /app/ops/backup.mjs ./ops/backup.mjs
 COPY --from=build --chown=node:node /app/src/shared/lib/task-prompts.mjs ./src/shared/lib/task-prompts.mjs
+COPY --from=build --chown=node:node /app/docs/ДЛЯ-АГЕНТА.md ./docs/
+COPY --from=build --chown=node:node /app/templates/game/AGENTS.md ./templates/game/
 USER node
 EXPOSE 4780
 CMD ["node","server.mjs"]

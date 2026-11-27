@@ -8,7 +8,8 @@ export function useMarkInboxSeen() {
   const { snapshot } = useWorkspaceView();
   const run = useWorkspaceAction();
   return (kind: InboxNotificationKind, id: string | number) => {
-    const item = snapshot.unseen.refs.find(entry => entry.kind === kind && entry.id === String(id));
+    const refs = kind === 'review' ? snapshot.unseenReviews : snapshot.unseen.refs;
+    const item = refs.find(entry => entry.kind === kind && entry.id === String(id));
     if (item) void run(() => api('/inbox/seen', { items:[item] }), null).catch(() => {});
   };
 }

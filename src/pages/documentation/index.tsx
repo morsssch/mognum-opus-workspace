@@ -7,6 +7,7 @@ import { date } from '../../shared/lib/format';
 import { ActionLink, Button, Empty, Icon, PageTitle, Search, Select } from '../../shared/ui';
 import { DocArticle } from './Article';
 import { Breadcrumbs, DocLayout } from '../../widgets/document-navigation';
+import { ProposalEntry } from '../../widgets/proposal-entry';
 
 type View = 'list' | 'tiles';
 const viewPreference = 'mognum:documentation-view';
@@ -41,6 +42,20 @@ function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => 
         <LayoutGrid aria-hidden="true" size={18} strokeWidth={1.75} />
       </button>
     </div>
+  );
+}
+
+function DocumentChanges() {
+  const { snapshot } = useWorkspaceView();
+  const entries = snapshot.manualEntries.filter(item => item.type === 'document');
+  return (
+    <>
+      <PageTitle title="Правки документации" action={<ActionLink href="#docs">К документации</ActionLink>} />
+      <div className="inbox-list">
+        {entries.length ? entries.map(item => <ProposalEntry item={item} key={item.id} />)
+          : <Empty>Правок пока нет.</Empty>}
+      </div>
+    </>
   );
 }
 
@@ -80,6 +95,8 @@ export function DocsPage({ id, version, query: routeQuery = '' }: { id?: string;
     }
   }
 
+  if (id === 'changes') return <DocumentChanges />;
+
   return (
     <DocLayout
       location={location}
@@ -91,6 +108,7 @@ export function DocsPage({ id, version, query: routeQuery = '' }: { id?: string;
             title={title}
             action={
               <div className="doc-action-group">
+                <ActionLink variant="quiet" href="#docs/changes">Правки документации</ActionLink>
                 <ActionLink variant="secondary" href={importArticle}>Импорт .md</ActionLink>
                 <ActionLink variant="primary" icon="add" href={newArticle}>Новая статья</ActionLink>
               </div>

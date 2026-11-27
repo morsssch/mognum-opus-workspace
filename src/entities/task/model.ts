@@ -43,11 +43,6 @@ export function isProtectedReviewFor(task: Task, user: User) {
     !!task.protectedChanges.length && (task.pr?.state === 'open' || !!task.pr?.merged);
 }
 
-export function hasInboxReview(task: Task, user: User) {
-  return !task.archivedAt && !!task.reviewRef &&
-    (isProtectedReviewFor(task, user) || ['review', 'approved', 'changes', 'incident'].includes(task.status) ||
-      (task.status === 'stale' && task.pr?.checks === 'passed' && !task.pr.draft) || !!task.completed?.approval);
-}
 export function canEditTaskDescription(task: Task, user: User) {
   return (
     ['owner', 'lead'].includes(user.role) ||

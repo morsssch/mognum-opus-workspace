@@ -49,7 +49,7 @@ async function nav(page,name) {
   const toggle=button(page,'Разделы');
   await navigation.or(toggle).first().waitFor();
   if (!await navigation.isVisible()) await toggle.click();
-  await navigation.getByRole('link',{name,exact:name!=='Входящие'}).click();
+  await navigation.getByRole('link',{name,exact:!['Входящие','Ревью'].includes(name)}).click();
 }
 async function choose(page,name,label) {
   const control=page.getByRole('combobox',{name,exact:true});
@@ -345,7 +345,7 @@ test('браузер: доска, возврат задачи, PR от ветк�
   await page.getByRole('region',{name:'Следующий шаг'}).getByRole('button',{name:'Взять задачу'}).click();
   await page.getByRole('region',{name:'Следующий шаг'}).getByRole('button',{name:'Скопировать промпт',exact:true}).click();
   await page.getByRole('status').getByText('Скопировано.').waitFor();
-  assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/Workspace-Task: T-004/);
+  assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/^Выполни задачу T-004\./);
   await button(page,'Найти PR').click();
   await page.getByRole('status').getByText(/PR для этой задачи не найден/).waitFor();
   await button(page,'Вернуть на доску').click();
@@ -379,17 +379,17 @@ test('браузер: доска, возврат задачи, PR от ветк�
   ]);
   const reportTaskURL=page.url();
   await button(page,'Сохранить черновик').click();
+  await button(page,'Просмотреть черновик отчёта').waitFor();
+  await nav(page,'Входящие');
   await heading(page,'Входящие');
-  await page.getByRole('button',{name:/^Отчёты/}).click();
+  assert.equal(await page.locator('.inbox-item').filter({hasText:'Анимация главного меню'}).count(),0);
   await page.goto(reportTaskURL);
   await button(page,'Редактировать отчёт').click();
   assert.equal(await page.getByRole('textbox',{name:'Как посмотреть результат'}).inputValue(),'Демонстрация результата.');
   await fill(page,'Как посмотреть результат','Уточнённая демонстрация результата.');
   await button(page,'Сохранить черновик').click();
-  await heading(page,'Входящие');
-  const reportDraft=page.locator('.inbox-item').filter({hasText:'Анимация главного меню'});
-  await reportDraft.getByText('Только вам',{exact:true}).waitFor();
-  await reportDraft.getByRole('button',{name:/^Открыть ·/}).click();
+  await page.getByRole('status').getByText('Черновик отчёта сохранён.').waitFor();
+  await button(page,'Просмотреть черновик отчёта').click();
   await page.getByRole('dialog').getByRole('button',{name:'Опубликовать в задаче',exact:true}).click();
   await page.getByRole('status').getByText('Отчёт опубликован.').waitFor();
   await page.goto(reportTaskURL);
@@ -414,8 +414,8 @@ test('браузер: доска, возврат задачи, PR от ветк�
   await report.getByRole('button',{name:'Редактировать отчёт'}).click();
   await fill(page,'Как посмотреть результат','Обновлённый отчёт после публикации.');
   await button(page,'Сохранить черновик').click();
-  await heading(page,'Входящие');
-  await reportDraft.getByRole('button',{name:/^Открыть ·/}).click();
+  await page.getByRole('status').getByText('Черновик отчёта сохранён.').waitFor();
+  await button(page,'Просмотреть черновик отчёта').click();
   await page.getByRole('dialog').getByRole('button',{name:'Опубликовать в задаче',exact:true}).click();
   await page.getByRole('status').getByText('Отчёт опубликован.').waitFor();
   await page.goto(reportTaskURL);
@@ -553,7 +553,7 @@ test('браузер: доска, возврат задачи, PR от ветк�
     await capture(page,join(screenshots,'Редактор.png'));
   }
   await button(page,'Отправить на рассмотрение').click();
-  await heading(page,'Входящие');
+  await heading(page,'Правки документации');
   await page.locator('summary').filter({hasText:'Паспорт игры'}).filter({hasText:'На рассмотрении'}).waitFor();
   await nav(page,'Настройки');
   await heading(page,'Настройки');
@@ -613,12 +613,18 @@ test('браузер: доска, возврат задачи, PR от ветк�
   const reviewDialog = page.getByRole('dialog',{name:/^Ревью ·/});
   assert.ok(await reviewDialog.evaluate(el => el.getBoundingClientRect().width <= 512));
   await reviewDialog.getByText('Описание, критерии и файлы',{exact:true}).waitFor();
+  await reviewDialog.getByRole('button',{name:'Промпт для проверки',exact:true}).click();
+  await page.getByRole('status').getByText('Скопировано.').waitFor();
+  const reviewPrompt=await page.evaluate(()=>navigator.clipboard.readText());
+  assert.match(reviewPrompt,/^Проведи ревью задачи T-\d+/);
+  assert.match(reviewPrompt,/\/guides\/mcp\.md/);
   if (screenshots) await capture(page,join(screenshots,'Ревью — компактный диалог.png'));
   await page.getByRole('dialog').getByRole('button',{name:'Принять',exact:true}).click();
   await page.goto(techTaskURL);
   await page.locator('.task-title-actions').getByText('Одобрено, ожидает слияния',{exact:true}).waitFor();
 
-  await nav(page,'Входящие');
+  await nav(page,'Документация');
+  await page.getByRole('link',{name:'Правки документации',exact:true}).click();
   await page.locator('summary').filter({hasText:'Паспорт игры'}).filter({hasText:'На рассмотрении'}).click();
   await button(page,'Утвердить и опубликовать').click();
   await page.getByRole('dialog').getByRole('button',{name:'Утвердить и опубликовать',exact:true}).click();
@@ -652,7 +658,7 @@ test('браузер: доска, возврат задачи, PR от ветк�
   await editor.getByRole('heading',{name:'Памятка пилота',exact:true}).waitFor();
   assert.equal(await editor.getByRole('textbox',{name:'Название'}).inputValue(),'Памятка пилота');
   await button(page,'Отправить на рассмотрение').click();
-  await heading(page,'Входящие');
+  await heading(page,'Правки документации');
   const imported=page.locator('summary').filter({hasText:'Памятка пилота'}).filter({hasText:'На рассмотрении'});
   await imported.click();
   await button(page,'Утвердить и опубликовать').click();
@@ -768,9 +774,11 @@ test('браузер: доска, возврат задачи, PR от ветк�
   await creator.getByRole('region',{name:'Следующий шаг'}).getByRole('button',{name:'Скопировать промпт',exact:true}).click();
   await creator.getByRole('status').getByText('Скопировано.').waitFor();
   const taskPrompt=await creator.evaluate(()=>navigator.clipboard.readText());
-  assert.ok(taskPrompt.includes(description+' — уточнение'));
-  assert.match(taskPrompt,/get_project_context найди утверждённые материалы/);
-  assert.match(taskPrompt,/get_document по их ID/);
+  assert.match(taskPrompt,/^Выполни задачу T-\d+\./);
+  assert.match(taskPrompt,/AGENTS\.md в корне репозитория/);
+  assert.match(taskPrompt,/\/guides\/mcp\.md/);
+  assert.ok(!taskPrompt.includes(description));
+  assert.ok(!taskPrompt.includes('Workspace-Task:'));
 
   await nav(creator,'Входящие');
   await heading(creator,'Входящие');
@@ -814,12 +822,13 @@ test('браузер: доска, возврат задачи, PR от ветк�
   await tasksBadge.waitFor();
   const unseenDot = proposal.locator('.inbox-unread-dot');
   await unseenDot.waitFor();
-  const sidebarCount = creator.locator('.nav-unseen > [aria-hidden=true]');
+  const sidebarCount = creator.locator('nav a[href="#inbox"] .nav-unseen > [aria-hidden=true]');
   const beforeOpening = Number(await sidebarCount.innerText());
   await proposal.getByRole('button',{name:/^Открыть ·/}).click();
   await tasksBadge.waitFor({state:'hidden'});
   await unseenDot.waitFor({state:'detached'});
-  assert.equal(Number(await sidebarCount.innerText()),beforeOpening - 1);
+  if (beforeOpening === 1) await sidebarCount.waitFor({state:'detached'});
+  else assert.equal(Number(await sidebarCount.innerText()),beforeOpening - 1);
   const proposalDialog = creator.getByRole('dialog',{name:'Предложение задачи'});
   await proposalDialog.getByRole('button',{name:'Отклонить',exact:true}).waitFor();
   await fill(creator,'Описание','Уточнение перед принятием.');

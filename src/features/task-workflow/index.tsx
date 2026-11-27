@@ -178,10 +178,10 @@ export function useTaskWorkflow(task?: Task, boardHref?: string) {
     );
   }
   const copyReview = () => {
-    if (task?.pr) return copy(reviewPrompt({ number:task.number, pr:task.pr }, snapshot));
+    if (task?.pr) return copy(reviewPrompt(task.number, snapshot.origin));
   };
   const reportHead = task?.completed?.head ?? task?.pr?.head ?? null;
-  const draft = task && snapshot.inbox.filter(item => item.type === 'result').find(item => item.state === 'pending' &&
+  const draft = task && [...snapshot.inbox,...snapshot.manualEntries].filter(item => item.type === 'result').find(item => item.state === 'pending' &&
     item.by === snapshot.user.id && item.taskId === task.id &&
     item.version?.attempt === task.attempt && item.version.head === reportHead);
   const published = task?.comments.findLast(comment => comment.result && comment.by === snapshot.user.id &&
@@ -194,7 +194,7 @@ export function useTaskWorkflow(task?: Task, boardHref?: string) {
       <>
         <Area name="body" label="Как посмотреть результат" defaultValue={editable?.body} required={false} />
         <p className="small muted">Добавьте описание или вложение.</p>
-        {published && <p className="small muted">Команда увидит изменения после публикации из входящих.</p>}
+        {published && <p className="small muted">Команда увидит изменения после публикации отчёта.</p>}
         {!!existing.length && (
           <fieldset className="report-kept-files">
             <legend>Сохранить вложения</legend>
@@ -216,11 +216,52 @@ export function useTaskWorkflow(task?: Task, boardHref?: string) {
           body: data.body,
           mentions: formData.getAll('mentions'),
           files: await selectedFiles(formData),
-        }, 'Отчёт сохранён в личных входящих.');
-        navigate('inbox/results');
+        }, 'Черновик отчёта сохранён.');
       },
       'Сохранить черновик',
     );
+  }
+
+  function reviewProposal(item: InboxItem) {
+    if (item.type === 'document') return;
+    const resolve = (action: 'accept' | 'reject', data: Record<string, unknown> = {}) =>
+      run(
+        () => api(`/inbox/${item.id}/resolve`, { ...data, action }),
+        action === 'reject' ? 'Черновик удалён.' : item.type === 'result' ? 'Отчёт опубликован.' : 'Предложение принято.',
+      );
+    show({
+      title: item.type === 'task' ? 'Предложение задачи' : 'Черновик отчёта',
+      submitLabel: item.type === 'task' ? 'Добавить на доску' : 'Опубликовать в задаче',
+      dangerLabel: 'Отклонить',
+      wide: item.type === 'task',
+      onSubmit: (data) => resolve('accept', item.type === 'task' ? taskFormValues(data, true) : {}),
+      onDanger: () => resolve('reject'),
+      children: (
+        <>
+          {item.type === 'task' ? (
+            <>
+              {item.possibleDuplicate && <p className="muted">В пространстве уже есть похожая запись.</p>}
+              <TaskForm
+                task={{ ...item.taskFields, title:item.title, summary:item.body, criteria:item.criteria }}
+                canManage
+                people={people}
+              />
+            </>
+          ) : (
+            <>
+              <h3>{item.title}</h3>
+              <Markdown source={item.body} />
+              {!!item.mentions.length && (
+                <p className="small muted">{item.mentions.map(id => '@' + (userName(id))).join(', ')}</p>
+              )}
+            </>
+          )}
+          {!!item.attachments?.length && (
+            <section className="entry-section"><h3>Вложения</h3><AttachmentList files={item.attachments} /></section>
+          )}
+        </>
+      ),
+    });
   }
 
   return {
@@ -246,16 +287,17 @@ export function useTaskWorkflow(task?: Task, boardHref?: string) {
         () => change('replace'),
         'Выдать новую ветку',
       ),
-    copyPrompt: () => copy(developmentPrompt(currentTask(), snapshot)),
+    copyPrompt: () => copy(developmentPrompt(currentTask().number, snapshot.origin)),
     copyUpdate: () =>
       copy(
-        `Сохрани мои локальные изменения, обнови ветку задачи от актуальной ${snapshot.base} и повтори проверки. Если появится конфликт, объясни его до правок.`,
+        `Прочитай актуальную карточку и статус PR через MCP. Сохрани локальные изменения и обнови личную ветку относительно свежей origin/${snapshot.base}. При конфликте остановись и объясни варианты. Повтори проверки и сообщи результат.`,
       ),
     copyReview,
     // Комментарий не показывает уведомление: сообщение уже видно в обсуждении.
     comment: (body: string, mentions: string[]) => change('comment', {body, mentions}, null),
     addResult,
     hasEditableReport: !!editable,
+    openReportDraft: draft ? () => reviewProposal(draft) : undefined,
     addAttachments: () => form(
       'Прикрепить файлы',
       <FileField limit={10 - (task?.attachments?.length ?? 0)} />,
@@ -307,46 +349,6 @@ export function useTaskWorkflow(task?: Task, boardHref?: string) {
         ),
       });
     },
-    reviewProposal: (item: InboxItem) => {
-      if (item.type === 'document') return;
-      const resolve = (action: 'accept' | 'reject', data: Record<string, unknown> = {}) =>
-        run(
-          () => api(`/inbox/${item.id}/resolve`, { ...data, action }),
-          action === 'reject' ? 'Черновик удалён.' : item.type === 'result' ? 'Отчёт опубликован.' : 'Предложение принято.',
-        );
-      show({
-        title: item.type === 'task' ? 'Предложение задачи' : 'Черновик отчёта',
-        submitLabel: item.type === 'task' ? 'Добавить на доску' : 'Опубликовать в задаче',
-        dangerLabel: 'Отклонить',
-        wide: item.type === 'task',
-        onSubmit: (data) => resolve('accept', item.type === 'task' ? taskFormValues(data, true) : {}),
-        onDanger: () => resolve('reject'),
-        children: (
-          <>
-            {item.type === 'task' ? (
-              <>
-                {item.possibleDuplicate && <p className="muted">В пространстве уже есть похожая запись.</p>}
-                <TaskForm
-                  task={{ ...item.taskFields, title:item.title, summary:item.body, criteria:item.criteria }}
-                  canManage
-                  people={people}
-                />
-              </>
-            ) : (
-              <>
-                <h3>{item.title}</h3>
-                <Markdown source={item.body} />
-                {!!item.mentions.length && (
-                  <p className="small muted">{item.mentions.map(id => '@' + (userName(id))).join(', ')}</p>
-                )}
-              </>
-            )}
-            {!!item.attachments?.length && (
-              <section className="entry-section"><h3>Вложения</h3><AttachmentList files={item.attachments} /></section>
-            )}
-          </>
-        ),
-      });
-    },
+    reviewProposal,
   };
 }

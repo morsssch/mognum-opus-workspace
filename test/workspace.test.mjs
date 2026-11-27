@@ -21,7 +21,7 @@ async function harness(t, path = ':memory:', fake = githubFixture()) {
   const origin = 'http://127.0.0.1:'+port;
   const github = githubApi({repo:fixtureRepo,token:'tests',request:fake.request,base:'develop',required,checksApp:'github-actions'});
   const app = assemble({origin,host:'127.0.0.1:'+port,port,repo:fixtureRepo,repoId:fixtureId,base:'develop',intervals:false,
-    dbPath:path,ownerPassword:'test-mors-2026',ownerGitHub:'mors-fixture',github,webhookSecret:fixtureSecret});
+    dbPath:path,ownerPassword:'test-mors-2026',ownerGitHub:'mors-fixture',github,required,webhookSecret:fixtureSecret});
   await new Promise((resolve,reject) => app.server.listen(port,'127.0.0.1',resolve).once('error',reject));
   t.after(() => app.close());
   async function request(path, method='GET', body, cookie, extra={}) {
@@ -210,17 +210,19 @@ test('карточка сохраняет материалы, срок, прио
   assert.equal(download.raw.toString(),'fixture');
   assert.match(download.headers.get('content-disposition'),/^attachment/);
 });
-test('MCP не меняет состояние задачи, решение ревью или аккаунт',async t => {
+test('MCP оставляет решение ревью и настройки аккаунта человеку',async t => {
   const h=await harness(t);
   const task=await h.makeTask({assignee:'andrey',delegated:true});
   const key=await h.token('andrey');
   const init=h.good(await h.rpc(key,'initialize',{protocolVersion:'2025-11-25'})).result;
   assert.equal(init.protocolVersion,'2025-11-25');
-  assert.match(init.instructions,/ознакомиться с ней и выполнить действие/);
+  assert.match(init.instructions,/только по явной просьбе пользователя/);
   const tools=h.good(await h.rpc(key,'tools/list')).result.tools.map(tool=>tool.name);
   assert.ok(tools.includes('suggest_task'));
   assert.ok(tools.includes('propose_document_change'));
-  for (const method of ['claim_task','release_task','approve_task','update_account','submit_work_report','submit_review_report']) {
+  assert.ok(tools.includes('claim_task'));
+  assert.ok(tools.includes('release_task'));
+  for (const method of ['approve_task','update_account','submit_work_report','submit_review_report']) {
     assert.equal(tools.includes(method),false);
     assert.equal(h.good(await h.call(key,method,{taskId:task.id})).result.isError,true);
   }
@@ -234,6 +236,46 @@ test('MCP не меняет состояние задачи, решение ре
   h.good(await h.post('andrey','/tokens/revoke',{id:tokens[0].id}));
   assert.equal((await h.rpc(key,'ping')).code,401);
 });
+test('MCP конкурентно берёт задачу, возвращает сводку и сохраняет ограничения возврата',async t => {
+  const h=await harness(t);
+  const task=await h.makeTask({title:'Проверка задания',due:'2026-12-15',reviewer:'slava',priority:'high'});
+  const agent=await h.token('andrey');
+  const other=await h.token('slava');
+  const input={taskId:task.number,rev:task.rev,requestId:'claim-1'};
+  const [claimed,loser]=await Promise.all([
+    h.call(agent,'claim_task',input),
+    h.call(other,'claim_task',{...input,requestId:'claim-2'}),
+  ]);
+  const owner=h.fetchTask(task.id).assignee;
+  const winningKey=owner==='andrey' ? agent : other;
+  const losingKey=owner==='andrey' ? other : agent;
+  const brief=h.value(owner==='andrey' ? claimed : loser);
+  assert.equal(h.good(owner==='andrey' ? loser : claimed).result.isError,true);
+  assert.equal(brief.createdBy.id,'artur');
+  assert.equal(brief.assignedBy.id,owner);
+  assert.equal(brief.reviewer.id,'slava');
+  assert.equal(brief.due,'2026-12-15');
+  assert.equal(brief.criteria,task.criteria);
+  assert.deepEqual(brief.checks,{required,status:null,head:null});
+  assert.match(brief.branch,/T-001-work-1$/);
+  const original=owner==='andrey' ? input : {...input,requestId:'claim-2'};
+  assert.deepEqual(h.value(await h.call(winningKey,'claim_task',original)),brief);
+  const release={taskId:task.id,rev:h.fetchTask(task.id).rev,requestId:'release-1'};
+  assert.equal(h.good(await h.call(losingKey,'release_task',release)).result.isError,true);
+  const pr=h.fake.newPR(h.fetchTask(task.id),owner+'-fixture',{check:'passed'});
+  await h.sync.refresh(pr.number);
+  assert.equal(h.good(await h.call(winningKey,'release_task',{...release,rev:h.fetchTask(task.id).rev})).result.isError,true);
+  pr.state='closed';
+  await h.sync.refresh(pr.number);
+  const closed={...release,rev:h.fetchTask(task.id).rev};
+  const returned=h.value(await h.call(winningKey,'release_task',closed));
+  assert.equal(returned.status,'backlog');
+  assert.equal(returned.assignee,null);
+  assert.deepEqual(h.value(await h.call(winningKey,'release_task',closed)),returned);
+  assert.match(h.value(await h.call(losingKey,'claim_task',{taskId:task.id,rev:h.fetchTask(task.id).rev,requestId:'claim-next'})).branch,/T-001-work-2$/);
+  assert.equal(h.good(await h.call(winningKey,'claim_task',original)).result.isError,true);
+});
+
 test('предложения задач попадают во входящие и создаются только после решения',async t => {
   const h=await harness(t);
   const key=await h.token('andrey');
@@ -831,14 +873,16 @@ test('MCP выдаёт промпт конкретного PR и учитыва�
   assert.equal(first.head,task.pr.head);
   assert.equal(first.base,task.pr.baseHead);
   assert.match(first.pullRequestUrl,new RegExp('/pull/'+pr.number+'$'));
-  assert.ok(first.prompt.includes(task.number) && first.prompt.includes(first.head));
+  assert.ok(first.prompt.startsWith(`Проведи ревью задачи ${task.number}`));
+  assert.ok(!first.prompt.includes(first.head));
   assert.equal(h.fetchTask(task.id).rev,task.rev);
   const noPr = await h.makeTask();
   assert.equal(h.value(await getPrompt(reviewer,{taskId:noPr.id})).kind,'guidance');
   h.good(await h.change('andrey',noPr.id,'claim'));
   const development = h.value(await getPrompt(participant,{taskId:noPr.id}));
   assert.equal(development.kind,'development');
-  assert.ok(development.prompt.includes(h.fetchTask(noPr.id).branch));
+  assert.ok(development.prompt.startsWith(`Выполни задачу ${noPr.number}.`));
+  assert.ok(!development.prompt.includes(h.fetchTask(noPr.id).branch));
   assert.equal(h.value(await getPrompt(reviewer,{taskId:noPr.id})).kind,'guidance');
   h.good(await h.change('slava',task.id,'changes',{head:pr.head,base:task.pr.baseHead}));
   const changes = h.value(await getPrompt(participant));
@@ -859,7 +903,7 @@ test('MCP выдаёт промпт конкретного PR и учитыва�
   assert.equal(h.value(await getPrompt(reviewer)).kind,'guidance');
 });
 
-test('непрочитанное считается по получателю и версии корректно привязанного PR', async t => {
+test('входящие агента отделены от счётчика ревью и человеческих комментариев', async t => {
   const h = await harness(t);
   const state = async who => h.good(await h.request('/api/state','GET',null,h.cookies[who]));
   const seen = async (who, ...items) => h.good(await h.post(who,'/inbox/seen',{items})).unseen;
@@ -876,23 +920,35 @@ test('непрочитанное считается по получателю и
   assert.equal((await state('andrey')).inbox[0].state,'pending');
 
   const {task,pr} = await h.attached();
-  const review = (await state('slava')).unseen.refs.find(({kind}) => kind === 'review');
+  const review = (await state('slava')).unseenReviews[0];
   assert.ok(review);
   assert.equal((await seen('slava',review)).review,0);
-  assert.equal((await state('slava')).unseen.review,0);
-  assert.equal((await state('andrey')).unseen.review,1);
+  assert.equal((await state('slava')).unseenReviews.length,0);
+  assert.equal((await state('andrey')).unseenReviews.length,1);
   h.fake.commit(pr,'passed');
   await h.sync.refresh(pr.number);
-  assert.equal((await seen('slava',review)).review,1);
+  await seen('slava',review);
+  assert.equal((await state('slava')).unseenReviews.length,1);
   pr.body = 'Без строки привязки';
   await h.sync.refresh(pr.number);
   assert.equal(h.fetchTask(task.id).reviewRef,null);
-  assert.equal((await state('slava')).unseen.review,0);
+  assert.equal((await state('slava')).unseenReviews.length,0);
 
   const changed = h.good(await h.change('andrey',task.id,'comment',{body:'Есть уточнение',mentions:['andrey','slava']}));
   assert.deepEqual(changed.comments.at(-1).mentions,['slava']);
   assert.equal((await state('andrey')).unseen.mention,0);
-  assert.equal((await state('slava')).unseen.mention,1);
+  assert.equal((await state('slava')).unseen.all,0);
+  const manualDoc = h.good(await h.post('andrey','/inbox',{type:'document',title:'Ручная правка',
+    body:'Описали порядок работы.',category:'guide',baseRev:0,requestId:'manual-doc'}),201);
+  assert.equal((await state('slava')).inbox.some(item=>item.id===manualDoc.id),false);
+  assert.ok((await state('slava')).manualEntries.some(item=>item.id===manualDoc.id));
+  assert.equal((await state('slava')).unseen.all,0);
+  const agentDoc=h.value(await h.call(agent,'propose_document_change',{
+    title:'Правка агента',body:'Описан сценарий теста.',category:'guide',baseRev:0,requestId:'agent-doc',
+  }));
+  await h.post('andrey',`/inbox/${agentDoc.id}/resolve`,{action:'share'});
+  assert.ok((await state('slava')).inbox.some(item=>item.id===agentDoc.id));
+  assert.equal((await state('slava')).unseen.all,1);
 });
 
 test('в задаче можно накопить десять вложений, лишняя загрузка не меняет карточку', async t => {
@@ -911,7 +967,7 @@ test('отчёт создаёт и редактирует исполнитель
   const task = await h.makeTask({assignee:'andrey'});
   assert.equal((await h.change('owner',task.id,'result',{body:'Чужой отчёт'})).code,403);
   h.good(await h.change('andrey',task.id,'result',{body:'Черновик до привязки PR'}));
-  const [draft] = h.workspace.entriesFor({id:'andrey',role:'member'});
+  const [draft] = h.workspace.submissions({id:'andrey',role:'member'}).manualEntries;
   assert.equal((await h.change('artur',task.id,'result',{draftId:draft.id,body:'Чужая правка'})).code,403);
   const pr = h.fake.newPR(h.fetchTask(task.id),'andrey-fixture',{check:'passed'});
   await h.webhook(pr);
@@ -933,7 +989,7 @@ test('комментарии к решениям необязательны, о�
   assert.equal(approved.approval.note,'');
   assert.equal((await h.change('andrey',task.id,'result',{body:'  '})).code,400);
   h.good(await h.change('andrey',task.id,'result',{files:[{name:'result.txt',data:'YQ=='}]}));
-  const draft = h.workspace.entriesFor({id:'andrey',role:'member'}).find(item=>item.type==='result');
+  const draft = h.workspace.submissions({id:'andrey',role:'member'}).manualEntries.find(item=>item.type==='result');
   h.good(await h.post('andrey',`/inbox/${draft.id}/resolve`,{action:'accept'}));
   assert.equal(h.fetchTask(task.id).comments.at(-1).files[0].name,'result.txt');
 
@@ -950,7 +1006,7 @@ test('защищённые файлы уведомляют технически�
   const task = await h.makeTask({assignee:'andrey'});
   const pr = h.fake.newPR(task,'andrey-fixture',{draft:true,check:'pending',files:[{filename:'AGENTS.md'}]});
   const state = async who => h.good(await h.request('/api/state','GET',null,h.cookies[who]));
-  const refs = async who => (await state(who)).unseen.refs.filter(item=>item.kind==='review');
+  const refs = async who => (await state(who)).unseenReviews;
   await h.sync.refresh(pr.number);
   assert.equal(h.fetchTask(task.id).status,'draft');
   assert.deepEqual(h.fetchTask(task.id).protectedChanges,['AGENTS.md']);

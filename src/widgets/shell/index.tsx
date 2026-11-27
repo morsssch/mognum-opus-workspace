@@ -31,7 +31,6 @@ export function Shell({ route, children, onLogout }: ShellProps) {
     github = useGithubSync();
   const page = route.page;
   const active = page === 'proposals' ? 'inbox' : page === 'task' ? 'board' : ['doc', 'write'].includes(page) ? 'docs' : page;
-  const pending = snapshot.unseen.all;
   const lastSync = snapshot.sync.last;
   const syncMeta = (
     <p className={lastSync?.errors ? 'nav-meta is-partial' : 'nav-meta'}>
@@ -86,25 +85,28 @@ export function Shell({ route, children, onLogout }: ShellProps) {
           {syncMeta}
         </div>
         <nav aria-label="Разделы">
-          {sections.map(([id, label, icon]) => (
-            <a
-              key={id}
-              href={'#' + id}
-              aria-current={active === id ? 'page' : undefined}
-              onClick={() => setMenu(false)}
-            >
-              <span>
-                {label}
-                {id === 'inbox' && pending > 0 && (
-                  <span className="nav-count nav-unseen">
-                    <span aria-hidden="true">{pending > 99 ? '99+' : pending}</span>
-                    <span className="sr-only">Не просмотрено: {pending}</span>
-                  </span>
-                )}
-              </span>
-              <Icon name={icon} />
-            </a>
-          ))}
+          {sections.map(([id, label, icon]) => {
+            const pending = id === 'inbox' ? snapshot.unseen.all : id === 'review' ? snapshot.unseenReviews.length : 0;
+            return (
+              <a
+                key={id}
+                href={'#' + id}
+                aria-current={active === id ? 'page' : undefined}
+                onClick={() => setMenu(false)}
+              >
+                <span>
+                  {label}
+                  {pending > 0 && (
+                    <span className="nav-count nav-unseen">
+                      <span aria-hidden="true">{pending > 99 ? '99+' : pending}</span>
+                      <span className="sr-only">Не просмотрено: {pending}</span>
+                    </span>
+                  )}
+                </span>
+                <Icon name={icon} />
+              </a>
+            );
+          })}
         </nav>
         <div className="sidebar-end">
           <div className="account-row">

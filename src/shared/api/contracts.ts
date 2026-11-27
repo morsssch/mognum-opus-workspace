@@ -189,6 +189,7 @@ export interface DocumentRecord {
   versions: DocumentVersion[];
 }
 interface InboxBase extends EventActor {
+  source?: 'human' | 'agent';
   id: number;
   title: string;
   body: string;
@@ -202,7 +203,6 @@ export type InboxItem =
   | (InboxBase & {
       type: 'task';
       criteria: string;
-      source?: 'human' | 'agent';
       taskFields?: {
         tag: string;
         due: string;
@@ -267,6 +267,7 @@ export interface Snapshot {
   docs: DocumentRecord[];
   docFolders?: DocumentFolder[];
   inbox: InboxItem[];
+  manualEntries: InboxItem[];
   latestRelease?: Release | null;
   orphans: (Pick<GitHubPullRequest, 'number' | 'head' | 'headRef' | 'state' | 'merged' | 'author'> & {
     reason: string;
@@ -279,6 +280,7 @@ export interface Snapshot {
     deliveries: { status: 'pending' | 'done' | 'failed'; count: number }[];
   };
   unseen: InboxUnseen;
+  unseenReviews: InboxNotification[];
 }
 export interface TokenRecord {
   id: string;

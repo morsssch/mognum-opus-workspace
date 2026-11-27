@@ -54,7 +54,19 @@ test('официальный клиентский SDK подключается �
       assert.equal(task.title,'Проверка клиента SDK');
       assert.equal(task.summary,description);
       const prompt=await client.callTool({name:'get_task_prompt',arguments:{taskId:'T-001'}});
-      assert.match(JSON.parse(prompt.content[0].text).prompt,/Workspace-Task: T-001/);
+      const {prompt: kickoff} = JSON.parse(prompt.content[0].text);
+      assert.match(kickoff,/^Выполни задачу T-001\./);
+      assert.ok(kickoff.includes('AGENTS.md'));
+      assert.ok(!kickoff.includes(description));
+      const guideUrl=kickoff.match(/https?:\/\/\S+/)[0];
+      const guide=await fetch(guideUrl);
+      assert.equal(guide.status,200);
+      const guideText=await guide.text();
+      assert.match(guideText,/get_task_status/);
+      const templatePath=guideText.match(/\(([^)]+AGENTS\.md)\)/)[1];
+      const template=await fetch(new URL(templatePath,guideUrl));
+      assert.equal(template.status,200);
+      assert.match(await template.text(),/Workspace-Task: T-NNN/);
       assert.ok(tools.some(x=>x.name==='suggest_task'));
       assert.ok(tools.some(x=>x.name==='submit_approved_work_result'));
       {

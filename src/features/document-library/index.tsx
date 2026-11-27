@@ -76,10 +76,20 @@ export function useDocumentLibrary() {
   }
 
   function copyAgentPrompt(location: Location, doc?: DocumentRecord) {
-    const target = doc ? 'Проверь и дополни статью ID ' + doc.id + '.' : 'Подготовь новую статью.';
-    const folder = location.folder ? ' Папка ID ' + location.folder.id + '.' : '';
-    const category = location.category ? ' Раздел ' + location.category + '.' : '';
-    return copy(target + category + folder + '\nЧерез MCP вызови get_project_context. Для правки прочитай текущую версию через get_document. Согласуй содержание и отправь его как черновик через propose_document_change с актуальным baseRev и новым requestId. Для новой статьи укажи category и, если задана, folderId. Публикацию подтвердит участник во входящих.');
+    const target = doc
+      ? `Обнови статью ${doc.id}. Прочитай актуальную версию через get_document. Передай documentId и её rev в baseRev.`
+      : 'Подготовь новую статью. Через get_project_context проверь, что её ещё нет, и найди нужный раздел. Укажи baseRev: 0 и category из каталога.';
+    const destination = !doc && location.category
+      ? `Выбран раздел ${location.category}.`
+      : '';
+    const folder = !doc && location.folder
+      ? `Выбрана папка ${location.folder.id}. Передай этот ID в folderId.`
+      : '';
+    return copy([
+      target, destination, folder,
+      'Покажи человеку, где и почему меняется текст. По его запросу отправь propose_document_change с заголовком, полным Markdown в body и новым requestId. Для существующей статьи укажи location. При конфликте заново прочитай статью и согласуй обновлённый вариант.',
+      'Черновик появится у владельца ключа во входящих. Для утверждения человек передаёт его проверяющему. Публикацию подтверждает участник с правом на этот раздел.',
+    ].filter(Boolean).join('\n'));
   }
 
   return { canOrganize: canLead || canTech, editFolder, removeFolder, moveDocument, copyAgentPrompt };

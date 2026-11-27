@@ -1,0 +1,16 @@
+[Unit]
+Description=Mognum Opus Workspace
+
+[Service]
+Type=exec
+WorkingDirectory=/srv/mognum-platform/current
+EnvironmentFile=/srv/mognum-platform/workspace.env
+Environment=REQUIRE_EXISTING_DB=1
+ExecStart=/srv/mognum-platform/runtime/current/bin/node server.mjs
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

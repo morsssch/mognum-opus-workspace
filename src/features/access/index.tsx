@@ -177,7 +177,9 @@ export function useAccess() {
         submitLabel: 'Добавить участника',
         children: (
           <>
-            <Field name="id" label="Логин латиницей" pattern="[a-z0-9][a-z0-9\-]{1,29}" minLength={2} maxLength={30} autoComplete="off" />
+            <Field name="id" label="Логин латиницей" autoComplete="off" autoCapitalize="none"
+              spellCheck={false} aria-describedby="member-login-hint" />
+            <p className="info" id="member-login-hint">2–30 латинских букв, цифр или дефисов. Например, ivan-2.</p>
             <Field name="name" label="Имя" maxLength={90} />
             <Field name="github" label="Логин на GitHub" maxLength={39} required={false} />
             <Field name="password" label="Временный пароль" type="password" minLength={10} maxLength={200} autoComplete="new-password" />

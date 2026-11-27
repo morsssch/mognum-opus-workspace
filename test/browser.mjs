@@ -675,11 +675,17 @@ test('браузер: доска, возврат задачи, PR от ветк�
 
   await nav(page,'Настройки');
   await button(page,'Добавить участника').click();
-  await fill(page,'Логин латиницей','rita');
+  await fill(page,'Логин латиницей','rita_2');
   await fill(page,'Имя','Рита');
   await fill(page,'Логин на GitHub','rita-fixture');
   await page.getByLabel('Временный пароль',{exact:true}).fill('demo-rita-2026');
-  await page.getByRole('dialog').getByRole('button',{name:'Добавить участника',exact:true}).click();
+  const addMember=page.getByRole('dialog').getByRole('button',{name:'Добавить участника',exact:true});
+  await addMember.click();
+  await page.getByRole('dialog').getByRole('alert').filter({hasText:'Введите логин из 2–30'}).waitFor();
+  await fill(page,'Логин латиницей','  Rita-2  ');
+  const memberCreated=page.waitForResponse(res=>new URL(res.url()).pathname==='/api/members' && res.status()===201);
+  await addMember.click();
+  assert.equal((await (await memberCreated).json()).id,'rita-2');
   const rita=page.locator('.member-row').filter({hasText:'Рита'});
   await rita.getByText('Управление',{exact:true}).click();
   await rita.getByRole('button',{name:'Закрыть доступ',exact:true}).click();

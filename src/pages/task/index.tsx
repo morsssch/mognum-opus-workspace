@@ -136,8 +136,8 @@ function NextStep({ task, me, eligible, actions, github }: TaskWorkflowProps) {
       ];
     else if (task.status === 'checks')
       next = [
-        'Дождитесь проверок GitHub',
-        'Карточка обновится автоматически. Проверить результат можно уже сейчас.',
+        p?.checks === 'disabled' ? 'Дождитесь статуса слияния' : 'Дождитесь проверок GitHub',
+        'Карточка обновится автоматически после сверки с GitHub.',
         sync,
       ];
     else
@@ -186,12 +186,10 @@ function GitStatus({
       </header>
       {p ? (
         <p>
-          <PRLink number={p.number} /> —{' '}
-          {
-            { passed: 'Проверки прошли', pending: 'Проверки ещё идут', failed: 'Проверки не прошли' }[
-              p.checks
-            ]
-          }
+          <PRLink number={p.number} />
+          {p.checks !== 'disabled' && (
+            <> — {{ passed: 'Проверки прошли', pending: 'Проверки ещё идут', failed: 'Проверки не прошли' }[p.checks]}</>
+          )}
         </p>
       ) : (
         <p className="muted">Запрос на слияние ещё не привязан.</p>

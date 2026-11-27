@@ -5,7 +5,9 @@ import type { Task, TaskReport } from '../../shared/api/contracts';
 import { useWorkspaceView } from '../workspace/@x/task';
 
 export const TaskStatus = ({ task }: { task: Task }) => (
-  <StatusLabel tone={statuses[task.status][1]}>{statuses[task.status][0]}</StatusLabel>
+  <StatusLabel tone={statuses[task.status][1]}>
+    {task.status === 'checks' && task.pr?.checks === 'disabled' ? 'GitHub проверяет возможность слияния' : statuses[task.status][0]}
+  </StatusLabel>
 );
 export function TaskDue({ task }: { task: Task }) {
   if (!task.due) return null;

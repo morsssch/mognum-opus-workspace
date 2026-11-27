@@ -327,12 +327,15 @@ export function options(env = process.env) {
   const base = env.GITHUB_BASE || 'develop';
   need(base, /^[a-z][a-z\d-]{1,35}$/.test(base) && base !== 'main', 'Укажите отдельную ветку интеграции.');
   const repoId = env.GITHUB_REPO_ID || '1464627655';
-  const required = (env.GITHUB_CHECKS || 'Workspace / verify').split(',').map(value => value.trim()).filter(Boolean);
+  const checksMode = env.GITHUB_CHECKS_MODE || 'ci';
+  need(checksMode, ['ci','off'].includes(checksMode), 'GITHUB_CHECKS_MODE должен быть ci или off.');
+  const required = checksMode === 'off' ? [] :
+    (env.GITHUB_CHECKS || 'Workspace / verify').split(',').map(value => value.trim()).filter(Boolean);
   const webhookSecret = env.GITHUB_WEBHOOK_SECRET;
   if (env.GITHUB_TOKEN) {
     need(repoId, /^\d+$/.test(repoId), 'Укажите числовой ID репозитория.');
     need(webhookSecret, webhookSecret?.length >= 24, 'Укажите секрет GitHub webhook (не менее 24 символов).');
-    need(required, required.length > 0, 'Укажите хотя бы одну обязательную проверку.');
+    need(required, checksMode === 'off' || required.length > 0, 'Укажите хотя бы одну обязательную проверку.');
   }
   const ownerGitHub = env.OWNER_GITHUB?.toLowerCase();
   if (ownerGitHub) need(ownerGitHub,/^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/.test(ownerGitHub),'Проверьте GitHub-логин владельца.');

@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assemble } from '../server.mjs';
+import { assemble, options } from '../server.mjs';
 import { githubApi } from '../lib/github.mjs';
 import { githubFixture, fixtureRepo, fixtureId, fixtureSecret, required } from '../ops/fixture.mjs';
 
@@ -16,12 +16,12 @@ async function freePort() {
   await new Promise(resolve => temp.close(resolve));
   return port;
 }
-async function harness(t, path = ':memory:', fake = githubFixture()) {
+async function harness(t, path = ':memory:', fake = githubFixture(), githubOptions = {required}) {
   const port = await freePort();
   const origin = 'http://127.0.0.1:'+port;
-  const github = githubApi({repo:fixtureRepo,token:'tests',request:fake.request,base:'develop',required,checksApp:'github-actions'});
+  const github = githubApi({repo:fixtureRepo,token:'tests',request:fake.request,base:'develop',checksApp:'github-actions',...githubOptions});
   const app = assemble({origin,host:'127.0.0.1:'+port,port,repo:fixtureRepo,repoId:fixtureId,base:'develop',intervals:false,
-    dbPath:path,ownerPassword:'test-mors-2026',ownerGitHub:'mors-fixture',github,required,webhookSecret:fixtureSecret});
+    dbPath:path,ownerPassword:'test-mors-2026',ownerGitHub:'mors-fixture',github,required:githubOptions.required,webhookSecret:fixtureSecret});
   await new Promise((resolve,reject) => app.server.listen(port,'127.0.0.1',resolve).once('error',reject));
   t.after(() => app.close());
   async function request(path, method='GET', body, cookie, extra={}) {
@@ -78,6 +78,30 @@ async function harness(t, path = ':memory:', fake = githubFixture()) {
   }
   return { ...app, fake, cookies, request, post, login, good, makeTask, fetchTask, change, token, rpc, call, value, webhook, handoff, approve, attached };
 }
+
+test('сверка PR с отключённым Checks API сохраняет человеческое ревью', async t => {
+  const config = options({GITHUB_CHECKS_MODE:'off', GITHUB_TOKEN:'fixture', GITHUB_WEBHOOK_SECRET:fixtureSecret});
+  assert.deepEqual(config.required,[]);
+  assert.throws(() => options({GITHUB_CHECKS_MODE:'unknown'}),/GITHUB_CHECKS_MODE/);
+  const fake = githubFixture();
+  let checksRequests = 0;
+  const h = await harness(t,':memory:',fake,{required:config.required, request:(url, opts) => {
+    if (url.includes('/check-runs')) checksRequests++;
+    return fake.request(url, opts);
+  }});
+  const {task,pr} = await h.attached();
+  assert.equal(task.pr.checks,'disabled');
+  assert.equal(task.status,'review');
+  assert.equal((await h.approve('andrey',task.id)).code,403);
+  h.good(await h.approve('slava',task.id));
+  assert.equal(h.fetchTask(task.id).status,'approved');
+  h.fake.commit(pr);
+  await h.sync.refresh(pr.number);
+  assert.equal(h.fetchTask(task.id).status,'review');
+  h.fake.merge(pr,'slava-fixture');
+  assert.equal((await h.sync.refresh(pr.number)).status,'done');
+  assert.equal(checksRequests,0);
+});
 
 test('вход, пароль, cookie, CSRF, роли и доступ к API',async t => {
   const h=await harness(t);

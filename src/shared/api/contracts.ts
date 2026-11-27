@@ -91,7 +91,7 @@ export interface GitHubPullRequest {
   mergedAt: string | null;
   baseHead: string | null;
   mergeBase: string | null;
-  checks: 'passed' | 'pending' | 'failed';
+  checks: 'passed' | 'pending' | 'failed' | 'disabled';
   behind: number | null;
   mergeable: boolean | null;
   files: string[];

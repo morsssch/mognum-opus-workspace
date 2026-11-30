@@ -175,7 +175,10 @@ async function verifyDashboardStates(page) {
     assert.deepEqual(order,['Моя задача','Моё ревью','Свободные задачи','Лаборатории','Задачи по статусам','Последнее слияние','Свежие документы']);
     const labs = page.getByRole('region',{name:'Лаборатории'});
     assert.match(await labs.getByRole('link',{name:/Ваша лаборатория/}).getAttribute('href'),/^https:\/\/andrey\.mognum\.pro\/$/);
-    assert.equal(await labs.getByRole('link').count(),7);
+    assert.equal(await labs.getByRole('listitem').count(),6);
+    assert.equal(await labs.getByRole('link').count(),8);
+    assert.equal(await labs.getByRole('link',{name:'Предварительная сборка'}).getAttribute('href'),'https://dev.mognum.pro/');
+    assert.equal(await labs.getByRole('link',{name:/^Релиз/}).getAttribute('href'),'https://mognum.pro/');
     for (const host of ['artur','nikita','ivan','slava','andrey','dima','dev']) {
       assert.equal(await labs.locator('a[href="https://'+host+'.mognum.pro/"]').count(),1);
     }
@@ -217,6 +220,20 @@ test('браузер: доска, возврат задачи, PR от ветк�
     if (message.type()==='error' && /Content Security Policy|Refused to load/.test(message.text())) errors.push(message.text());
   });
   await login(page,origin);
+  const clockPage = await browser.newPage({storageState:await context.storageState()});
+  try {
+    // Exactly two seconds before the Moscow release, regardless of the machine's time zone.
+    await clockPage.clock.install({time:new Date('2026-12-13T20:59:57Z')});
+    await clockPage.clock.pauseAt(new Date('2026-12-13T20:59:58Z'));
+    await clockPage.goto(origin);
+    const timer = clockPage.locator('.lab-countdown');
+    await clockPage.getByRole('link',{name:'Релиз 00:00:02'}).waitFor();
+    await clockPage.clock.runFor(1000);
+    assert.equal(await timer.textContent(),'00:00:01');
+    await clockPage.clock.runFor(4000);
+    assert.equal(await timer.textContent(),'00:00:00');
+    assert.equal(await clockPage.getByRole('link',{name:'Релиз 00:00:00'}).getAttribute('href'),'https://mognum.pro/');
+  } finally { await clockPage.close(); }
   const brand=page.locator('.sidebar .brand-mark');
   await brand.waitFor();
   assert.match(await brand.evaluate(mark=>getComputedStyle(mark).maskImage),/mognum-logo/);

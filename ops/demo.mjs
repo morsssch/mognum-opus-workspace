@@ -54,6 +54,7 @@ const labSitesRoot = path+'.labs';
 const labMembers = {artur:'artur',mors:'nikita',ivan:'ivan',slava:'slava',andrey:'andrey',dima:'dima'};
 for (const lab of Object.values(labMembers)) mkdirSync(resolve(labSitesRoot,lab),{recursive:true});
 const app = assemble({origin,host:'127.0.0.1:'+port,port,bind:'127.0.0.1',repo:fixtureRepo,repoId:fixtureId,base:'develop',labSitesRoot,labMembers,
+  releaseAt:process.env.GAME_RELEASE_AT,
   github,webhookSecret:fixtureSecret,dbPath:path,ownerPassword:'demo-mors-2026',ownerGitHub:'mors-fixture',demo:true});
 const {workspace:w,store,sync} = app;
 const owner = {id:'mors',role:'owner',github:'mors-fixture'};

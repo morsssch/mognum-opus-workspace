@@ -20,7 +20,7 @@ export function ProjectDashboard() {
           <CurrentWork model={model} onCreate={newTask} />
         )}
         <Queues model={model} />
-        {snapshot.labs?.length > 0 && <Laboratories labs={snapshot.labs} />}
+        {snapshot.labs?.length > 0 && <Laboratories labs={snapshot.labs} releaseAt={snapshot.releaseAt} />}
       </div>
       <div className="dashboard-column">
         <Progress model={model} />

@@ -55,6 +55,10 @@ async function json(req, max = 180_000) {
 }
 
 export function assemble(opts) {
+  const releaseAt = opts.releaseAt || '2026-12-14T00:00:00+03:00';
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(releaseAt) || !Number.isFinite(Date.parse(releaseAt))) {
+    throw new Error('Для GAME_RELEASE_AT укажите дату и время ISO 8601 с часовым поясом.');
+  }
   const { origin, host, repo, repoId, base, demo, dbPath, webhookSecret, github, intervals = true } = opts;
   const assets = loadClient();
   const secure = origin.startsWith('https:');
@@ -173,6 +177,12 @@ export function assemble(opts) {
     }
     const token = cookies(headers.cookie);
     const user = actor(token,'human');
+    const labPreview = /^\/api\/labs\/([a-z]+)\/preview$/.exec(path);
+    if (method === 'GET' && labPreview) {
+      return finish(res,200,labs.screenshot(labPreview[1],requestUrl.searchParams.get('v')),{
+        'Content-Type':'image/jpeg','Cache-Control':'private, max-age=86400',
+      });
+    }
     if (path === '/api/logout' && method === 'POST') {
       run('DELETE FROM tokens WHERE hash=?',hash(token));
       return send(res,{ok:true},200,{'Set-Cookie':cookie('',0)});
@@ -180,7 +190,7 @@ export function assemble(opts) {
     if (path === '/api/state' && method === 'GET') {
       const tasks = workspace.tasks(), {inbox,manualEntries} = workspace.submissions(user);
       const body = JSON.stringify({
-        user,demo,repo,base, origin, people:workspace.people(), tasks, labs:labs.links(user.id),
+        user,demo,repo,base, origin, people:workspace.people(), tasks, labs:labs.links(user.id), releaseAt,
         docs:workspace.list('doc'), docFolders:workspace.documentFolders(), inbox, manualEntries,
         orphans:tech(user) ? workspace.orphans() : [], sync:sync.state(),
         unseen:workspace.unseenCounts(user,inbox),
@@ -345,6 +355,7 @@ export function options(env = process.env) {
   return {
     origin, host:target.host, bind, port, repo, repoId, base, required,
     labSitesRoot:env.LAB_SITES_ROOT, labMembers:JSON.parse(env.LAB_MEMBERS || '{}'),
+    releaseAt:env.GAME_RELEASE_AT,
     requireExistingDb:env.REQUIRE_EXISTING_DB === '1', trustProxy:env.TRUST_PROXY === '1',
     webhookSecret, ownerGitHub, ownerPassword:env.OWNER_PASSWORD, dbPath:resolve(env.DB_PATH || '.local/workspace.sqlite'),
     github:env.GITHUB_TOKEN ? githubApi({repo,token:env.GITHUB_TOKEN,base,required,checksApp:env.GITHUB_CHECKS_APP || 'github-actions'}) : null

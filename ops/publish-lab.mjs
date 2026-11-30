@@ -2,7 +2,8 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 const help = 'node ops/publish-lab.mjs <каталог готовой сборки>\n'+
-  'Нужны MOGNUM_MCP_URL и MOGNUM_MCP_TOKEN. Собирайте со ссылками относительно index.html (Vite: --base ./).';
+  'Нужны MOGNUM_MCP_URL и MOGNUM_MCP_TOKEN. Собирайте со ссылками относительно index.html (Vite: --base ./).\n'+
+  'Для превью положите lab-preview.jpg в корень сборки или установите Playwright с Chromium для автоматического снимка.';
 async function main() {
   const [folder] = process.argv.slice(2);
   if (folder === '--help') return console.log(help);
@@ -47,6 +48,16 @@ async function main() {
     }
   }
   await collect(resolve(folder),'');
+  if (!files.some(file => file.path === 'lab-preview.jpg') && files.length < lab.maxFiles) {
+    try {
+      const { captureLab } = await import('./lab-screenshot.mjs');
+      const shot = await captureLab(files);
+      if (size + shot.length <= lab.maxBytes) files.push({path:'lab-preview.jpg',data:shot.toString('base64')});
+      else console.warn('Снимок не поместился в лимит сборки.');
+    } catch (error) {
+      console.warn('Автоснимок недоступен. Для превью добавьте lab-preview.jpg в сборку.', error.message.split('\n')[0]);
+    }
+  }
   const result=await call('publish_my_lab',{expectedRevision:lab.revision,files});
   console.log(result.url+' '+result.revision);
 }

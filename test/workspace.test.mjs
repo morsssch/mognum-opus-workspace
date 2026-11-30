@@ -91,7 +91,12 @@ test('персональные лаборатории: публикация по
     h.cookies[id]=await h.login(id);
   }
   const encode = (path,bytes) => ({path,data:Buffer.from(bytes).toString('base64')});
-  const build = text => [encode('index.html','<title>'+text+'</title>'), encode('assets/game.bin',[0,255,1,7])];
+  const jpeg = Buffer.from([255,216,255,217]);
+  const build = text => [encode('index.html','<title>'+text+'</title>'), encode('assets/game.bin',[0,255,1,7]),encode('lab-preview.jpg',jpeg)];
+  const dashboard = async () => h.good(await h.request('/api/state','GET',null,h.cookies.artur));
+  const initial = await dashboard();
+  assert.equal(Date.parse(initial.releaseAt),Date.UTC(2026,11,13,21));
+  assert.ok(initial.labs.every(lab => lab.published === false && !lab.preview));
   const keys = new Map(), versions = new Map();
   for (const [member,lab] of Object.entries(members)) {
     const key = await h.token(member==='mors'?'owner':member);
@@ -113,6 +118,12 @@ test('персональные лаборатории: публикация по
     assert.deepEqual(await readFile(join(dir,'assets/game.bin')),Buffer.from([0,255,1,7]));
   }
   const key = keys.get('slava'), base = versions.get('slava');
+  const {preview} = (await dashboard()).labs.find(lab => lab.name === 'Слава');
+  assert.ok(preview.endsWith(base));
+  assert.equal((await h.request(preview)).code,401);
+  const shot = await h.request(preview,'GET',null,h.cookies.artur);
+  assert.equal(shot.headers.get('content-type'),'image/jpeg');
+  assert.deepEqual(shot.raw,jpeg);
   const denied = async files => assert.equal(h.good(await h.call(key,'publish_my_lab',{expectedRevision:base,files})).result.isError,true);
   await denied([encode('other.html','missing entry')]);
   await denied([encode('index.html','new'),encode('../other.html','invalid path')]);
@@ -123,6 +134,8 @@ test('персональные лаборатории: публикация по
   assert.equal(race.filter(response=>!h.good(response).result.isError).length,1);
   const current=h.value(await h.call(key,'get_my_lab')).revision;
   assert.notEqual(current,base);
+  assert.equal((await h.request(preview,'GET',null,h.cookies.artur)).code,404);
+  assert.ok((await dashboard()).labs.find(lab => lab.name === 'Слава').preview.endsWith(current));
   assert.equal(h.good(await h.call(key,'publish_my_lab',{expectedRevision:base,files:build('outdated')})).result.isError,true);
   assert.equal(h.value(await h.call(key,'get_my_lab')).revision,current);
   for (const [lab,otherKey] of keys) {

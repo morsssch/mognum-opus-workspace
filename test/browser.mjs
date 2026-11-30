@@ -172,7 +172,13 @@ async function verifyDashboardStates(page) {
     const order=await page.locator('.project-dashboard section').evaluateAll(sections=>sections
       .map(section=>({title:section.querySelector('h2').textContent,top:section.getBoundingClientRect().top}))
       .sort((a,b)=>a.top-b.top).map(section=>section.title));
-    assert.deepEqual(order,['Моя задача','Моё ревью','Свободные задачи','Задачи по статусам','Последнее слияние','Свежие документы']);
+    assert.deepEqual(order,['Моя задача','Моё ревью','Свободные задачи','Лаборатории','Задачи по статусам','Последнее слияние','Свежие документы']);
+    const labs = page.getByRole('region',{name:'Лаборатории'});
+    assert.match(await labs.getByRole('link',{name:/Ваша лаборатория/}).getAttribute('href'),/^https:\/\/andrey\.mognum\.pro\/$/);
+    assert.equal(await labs.getByRole('link').count(),7);
+    for (const host of ['artur','nikita','ivan','slava','andrey','dima','dev']) {
+      assert.equal(await labs.locator('a[href="https://'+host+'.mognum.pro/"]').count(),1);
+    }
     if (screenshots) await capture(page,join(screenshots,'Главная на телефоне.png'));
     await page.setViewportSize({width:1440,height:1010});
     await page.getByRole('link',{name:'Все мои задачи',exact:true}).click();
@@ -188,7 +194,6 @@ async function verifyDashboardStates(page) {
 
 test('браузер: доска, возврат задачи, PR от ветки до истории, документы, вложения и мобильная версия',async t=>{
   const folder=await mkdtemp(join(tmpdir(),'mognum-browser-'));
-  t.after(()=>rm(folder,{recursive:true,force:true}));
   const reserve = createServer().listen(0,'127.0.0.1');
   await new Promise((resolve,reject)=>reserve.once('listening',resolve).once('error',reject));
   const port=reserve.address().port;
@@ -197,6 +202,7 @@ test('браузер: доска, возврат задачи, PR от ветк�
   const child=spawn(process.execPath,['ops/demo.mjs'],{env:{...process.env,PORT:String(port),DEMO_DB:join(folder,'demo.sqlite')},stdio:['ignore','pipe','pipe','ipc']});
   t.after(async()=>{
     if (child.exitCode === null && child.signalCode === null) await new Promise(resolve=>{child.once('exit',resolve);child.kill('SIGTERM');});
+    await rm(folder,{recursive:true,force:true,maxRetries:3});
   });
   await waitReady(child,port);
   const browser=await chromium.launch({headless:true,...(process.env.MOGNUM_CHROME ? {executablePath:process.env.MOGNUM_CHROME} : {})});

@@ -7,6 +7,7 @@ import { checkPassword, fail, hash, imageContentType, need, now, openStore, pack
 import { createWorkspace } from './lib/workspace.mjs';
 import { createSync, githubApi } from './lib/github.mjs';
 import { createMcp } from './lib/mcp.mjs';
+import { createLabs } from './lib/labs.mjs';
 import { mcpGuidePath } from './src/shared/lib/task-prompts.mjs';
 
 const cookies = value => /(?:^|;\s*)mognum_session=([A-Za-z0-9_-]{43})(?:;|$)/.exec(value ?? '')?.[1];
@@ -72,7 +73,8 @@ export function assemble(opts) {
   }
   if (!binding) workspace.putSetting('projectBinding',{repoId,base});
   const sync = createSync(store, workspace, github, webhookSecret);
-  const rpc = createMcp(workspace, origin, sync, opts.required);
+  const labs = createLabs(opts.labSitesRoot,opts.labMembers);
+  const rpc = createMcp(workspace, origin, sync, opts.required, labs);
   const bootstrap = get("SELECT id FROM members WHERE role='owner'");
   if (!bootstrap) {
     run("INSERT INTO members(id,name,role,github,password) VALUES('mors','Морс','owner',?,?)",
@@ -150,12 +152,13 @@ export function assemble(opts) {
     if (path === '/mcp') {
       if (headers.origin && headers.origin !== origin) fail(403, 'Источник подключения не разрешён.');
       const supplied = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(headers.authorization ?? '')?.[1];
-      const agent = actor(supplied,'agent');
+      actor(supplied,'agent');
       res.setHeader('Vary','Origin');
       if (method !== 'POST') return finish(res,405,'',{Allow:'POST'});
       const version = headers['mcp-protocol-version'];
       if (version && !['2025-03-26','2025-06-18','2025-11-25'].includes(version)) fail(400,'Версия MCP не поддерживается.');
-      const reply = await rpc(agent,await json(req,30_000_000));
+      const payload = await json(req,30_000_000);
+      const reply = await rpc(actor(supplied,'agent'),payload);
       return reply ? send(res,reply) : finish(res,202,'');
     }
     if (method === 'POST' && headers.origin !== origin) fail(403,'Источник запроса не совпал.');
@@ -177,7 +180,7 @@ export function assemble(opts) {
     if (path === '/api/state' && method === 'GET') {
       const tasks = workspace.tasks(), {inbox,manualEntries} = workspace.submissions(user);
       const body = JSON.stringify({
-        user,demo,repo,base, origin, people:workspace.people(), tasks,
+        user,demo,repo,base, origin, people:workspace.people(), tasks, labs:labs.links(user.id),
         docs:workspace.list('doc'), docFolders:workspace.documentFolders(), inbox, manualEntries,
         orphans:tech(user) ? workspace.orphans() : [], sync:sync.state(),
         unseen:workspace.unseenCounts(user,inbox),
@@ -341,6 +344,7 @@ export function options(env = process.env) {
   if (ownerGitHub) need(ownerGitHub,/^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/.test(ownerGitHub),'Проверьте GitHub-логин владельца.');
   return {
     origin, host:target.host, bind, port, repo, repoId, base, required,
+    labSitesRoot:env.LAB_SITES_ROOT, labMembers:JSON.parse(env.LAB_MEMBERS || '{}'),
     requireExistingDb:env.REQUIRE_EXISTING_DB === '1', trustProxy:env.TRUST_PROXY === '1',
     webhookSecret, ownerGitHub, ownerPassword:env.OWNER_PASSWORD, dbPath:resolve(env.DB_PATH || '.local/workspace.sqlite'),
     github:env.GITHUB_TOKEN ? githubApi({repo,token:env.GITHUB_TOKEN,base,required,checksApp:env.GITHUB_CHECKS_APP || 'github-actions'}) : null

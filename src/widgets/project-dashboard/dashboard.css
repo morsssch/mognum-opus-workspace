@@ -91,6 +91,31 @@
 .dashboard-column:empty {
   display: none;
 }
+.lab-links {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lab-links a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  min-height: 2.5rem;
+  padding-block: var(--space-1);
+}
+.lab-person { display: grid; color: var(--ink); }
+.lab-person small { color: var(--muted-strong); }
+.lab-host, .lab-shared {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+.lab-shared { justify-self: start; }
+.lab-host svg, .lab-shared svg { width: 1em; height: 1em; }
 .project-dashboard:not(:has(.dashboard-column:not(:empty) + .dashboard-column:not(:empty))) {
   grid-template-columns: minmax(0, 1fr);
 }

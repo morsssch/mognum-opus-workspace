@@ -256,6 +256,7 @@ export interface InboxNotification {
 }
 export type InboxUnseen = Record<InboxNotificationKind | 'all', number> & { refs: InboxNotification[] };
 export interface Snapshot {
+  labs: {name: string; url: string; mine: boolean}[];
   user: NonNullable<Session['user']>;
   demo: boolean;
   repo: string;

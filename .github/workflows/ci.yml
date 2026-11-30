@@ -36,3 +36,22 @@ jobs:
           compose build workspace
           compose run --rm --no-deps -T workspace node server.mjs --init-db
           compose up -d --no-build --wait --wait-timeout 45 workspace
+  deploy:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to VDS
+        env:
+          SSH_KEY: ${{ secrets.VDS_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -T 10 -H platform.mognum.pro >> ~/.ssh/known_hosts 2>/dev/null || true
+          ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -i ~/.ssh/id_ed25519 nikita@platform.mognum.pro \
+            "uid=\$(id -u); XDG_RUNTIME_DIR=/run/user/\$uid DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/\$uid/bus /srv/mognum-platform/source/deploy/user-deploy.sh deploy ${{ github.sha }}"

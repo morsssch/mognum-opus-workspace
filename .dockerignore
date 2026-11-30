@@ -11,6 +11,8 @@
 !public/**
 !lib/
 !lib/**
+!landing/
+!landing/**
 !ops/
 !ops/*.mjs
 !test/

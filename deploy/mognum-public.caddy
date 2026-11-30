@@ -1,0 +1,13 @@
+mognum.pro {
+    encode zstd gzip
+    @landing path / /clock.js /launch.css /favicon.png /release.json
+    handle @landing {
+        reverse_proxy 127.0.0.1:3000 {
+            header_up -Authorization
+            header_up -Cookie
+        }
+    }
+    handle {
+        respond 404
+    }
+}

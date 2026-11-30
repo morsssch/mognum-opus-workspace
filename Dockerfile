@@ -12,6 +12,7 @@ ENV NODE_ENV=production PORT=4780 BIND=0.0.0.0 DB_PATH=/data/workspace.sqlite
 COPY --from=build --chown=node:node /app/dist/client ./dist/client
 COPY --from=build --chown=node:node /app/server.mjs ./
 COPY --from=build --chown=node:node /app/lib ./lib
+COPY --from=build --chown=node:node /app/landing ./landing
 COPY --from=build --chown=node:node /app/ops/backup.mjs ./ops/backup.mjs
 COPY --from=build --chown=node:node /app/ops/lab-worker.mjs ./ops/lab-worker.mjs
 COPY --from=build --chown=node:node /app/src/shared/lib/task-prompts.mjs ./src/shared/lib/task-prompts.mjs

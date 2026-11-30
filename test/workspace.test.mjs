@@ -79,6 +79,16 @@ async function harness(t, path = ':memory:', fake = githubFixture(), githubOptio
   return { ...app, fake, cookies, request, post, login, good, makeTask, fetchTask, change, token, rpc, call, value, webhook, handoff, approve, attached };
 }
 
+test('рабочий сайт привязывает шесть настоящих логинов к лабораториям, другие установки подключаются отдельно', () => {
+  const production = {PUBLIC_ORIGIN:'https://platform.mognum.pro'};
+  const config = options(production);
+  assert.equal(config.labSitesRoot,'/srv/mognum-dev/sites');
+  assert.deepEqual(config.labMembers,{artur:'artur',mors:'nikita',vanya:'ivan',slava:'slava',andrey:'andrey',dima:'dima'});
+  assert.deepEqual(options({...production,LAB_MEMBERS:'{}'}).labMembers,{});
+  assert.equal(options({}).labSitesRoot,undefined);
+  assert.deepEqual(options({PUBLIC_ORIGIN:'https://staging.example.org'}).labMembers,{});
+});
+
 test('персональные лаборатории: публикация по действующему ключу только в свой каталог', async t => {
   const root = await mkdtemp(join(tmpdir(),'mognum-labs-'));
   t.after(() => rm(root,{recursive:true,force:true}));

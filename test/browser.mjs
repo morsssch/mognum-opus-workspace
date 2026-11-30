@@ -111,6 +111,7 @@ async function verifyDashboardStates(page) {
       state.docs=state.docs.slice(0,1);
       state.latestRelease=null;
     } else if (variant==='busy') {
+      state.releaseAt=new Date(Date.now()+86_400_000).toISOString();
       state.latestRelease=null;
       const source=state.tasks.find(task=>task.status==='active');
       const own=Array.from({length:2},(_,i)=>({
@@ -234,9 +235,23 @@ test('браузер: доска, возврат задачи, PR от ветк�
     assert.equal(await timer.textContent(),'00d 00h 00m 02s');
     await clockPage.clock.runFor(1000);
     assert.equal(await timer.textContent(),'00d 00h 00m 01s');
-    await clockPage.clock.runFor(4000);
+    assert.equal(await clockPage.getByRole('link',{name:/^Релиз/}).getAttribute('href'),'https://mognum.pro/');
+    await clockPage.clock.runFor(1000);
     assert.equal(await timer.textContent(),'00d 00h 00m 00s');
     assert.equal(await clockPage.getByRole('link',{name:'Релиз 00d 00h 00m 00s'}).getAttribute('href'),'https://mognum.pro/');
+    // Exercise the public virtual host against the local demo. Never contact the live domain.
+    await clockPage.route('https://mognum.pro/**', async route => {
+      const path = new URL(route.request().url()).pathname;
+      const response = await clockPage.request.get(origin+path,{headers:{Host:'mognum.pro'}});
+      await route.fulfill({response});
+    });
+    await clockPage.clock.setSystemTime(new Date('2026-12-13T20:59:58Z'));
+    await clockPage.goto('https://mognum.pro/');
+    await clockPage.getByText('00d 00h 00m 02s',{exact:true}).waitFor();
+    assert.equal((await clockPage.locator('body').innerText()).trim(),'00d 00h 00m 02s');
+    await clockPage.clock.runFor(2000);
+    assert.equal(await clockPage.locator('#countdown').textContent(),'00d 00h 00m 00s');
+    assert.equal((await clockPage.request.get(origin+'/api/state',{headers:{Host:'mognum.pro'}})).status(),404);
   } finally { await clockPage.close(); }
   const brand=page.locator('.sidebar .brand-mark');
   await brand.waitFor();

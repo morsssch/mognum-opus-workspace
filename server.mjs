@@ -8,6 +8,7 @@ import { createWorkspace } from './lib/workspace.mjs';
 import { createSync, githubApi } from './lib/github.mjs';
 import { createMcp } from './lib/mcp.mjs';
 import { createLabs } from './lib/labs.mjs';
+import launch from './landing/release.json' with {type:'json'};
 import { mcpGuidePath } from './src/shared/lib/task-prompts.mjs';
 
 const cookies = value => /(?:^|;\s*)mognum_session=([A-Za-z0-9_-]{43})(?:;|$)/.exec(value ?? '')?.[1];
@@ -55,12 +56,17 @@ async function json(req, max = 180_000) {
 }
 
 export function assemble(opts) {
-  const releaseAt = opts.releaseAt || '2026-12-14T00:00:00+03:00';
+  const releaseAt = opts.releaseAt || launch.releaseAt;
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(releaseAt) || !Number.isFinite(Date.parse(releaseAt))) {
     throw new Error('Для GAME_RELEASE_AT укажите дату и время ISO 8601 с часовым поясом.');
   }
   const { origin, host, repo, repoId, base, demo, dbPath, webhookSecret, github, intervals = true } = opts;
   const assets = loadClient();
+  const publicAssets = new Map([
+    ['/', ['index.html','text/html; charset=utf-8']], ['/clock.js',['clock.js','text/javascript; charset=utf-8']],
+    ['/launch.css',['launch.css','text/css; charset=utf-8']], ['/favicon.png',['favicon.png','image/png']],
+  ].map(([route,[file,type]]) => [route,{type,body:readFileSync(new URL('./landing/'+file,import.meta.url))}]));
+  publicAssets.set('/release.json',{type:'application/json',body:JSON.stringify({releaseAt})});
   const secure = origin.startsWith('https:');
   if (opts.requireExistingDb) {
     const file = statSync(dbPath,{throwIfNoEntry:false});
@@ -135,6 +141,12 @@ export function assemble(opts) {
   }
   async function handle(req,res) {
     const { method, headers } = req;
+    if (headers.host === 'mognum.pro' && (origin === 'https://platform.mognum.pro' || demo)) {
+      if (method !== 'GET' && method !== 'HEAD') return finish(res,405,'',{Allow:'GET, HEAD'});
+      const item = publicAssets.get(new URL(req.url,'https://mognum.pro').pathname);
+      if (!item) return finish(res,404,'');
+      return finish(res,200,method === 'HEAD' ? undefined : item.body,{'Content-Type':item.type});
+    }
     if (headers.host !== host) fail(421,'Используйте адрес, указанный при запуске приложения.');
     const requestUrl = new URL(req.url, origin);
     const path = requestUrl.pathname;
@@ -352,9 +364,12 @@ export function options(env = process.env) {
   }
   const ownerGitHub = env.OWNER_GITHUB?.toLowerCase();
   if (ownerGitHub) need(ownerGitHub,/^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/.test(ownerGitHub),'Проверьте GitHub-логин владельца.');
+  const teamPlatform = origin === 'https://platform.mognum.pro';
+  const labMembers = env.LAB_MEMBERS !== undefined ? JSON.parse(env.LAB_MEMBERS || '{}') :
+    teamPlatform ? {artur:'artur',mors:'nikita',vanya:'ivan',slava:'slava',andrey:'andrey',dima:'dima'} : {};
   return {
     origin, host:target.host, bind, port, repo, repoId, base, required,
-    labSitesRoot:env.LAB_SITES_ROOT, labMembers:JSON.parse(env.LAB_MEMBERS || '{}'),
+    labSitesRoot:env.LAB_SITES_ROOT ?? (teamPlatform ? '/srv/mognum-dev/sites' : undefined), labMembers,
     releaseAt:env.GAME_RELEASE_AT,
     requireExistingDb:env.REQUIRE_EXISTING_DB === '1', trustProxy:env.TRUST_PROXY === '1',
     webhookSecret, ownerGitHub, ownerPassword:env.OWNER_PASSWORD, dbPath:resolve(env.DB_PATH || '.local/workspace.sqlite'),

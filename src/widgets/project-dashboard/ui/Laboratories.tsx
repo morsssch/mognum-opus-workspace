@@ -58,12 +58,11 @@ function ReleaseButton({ at }: { at: string | null }) {
     pad(Math.floor(seconds / 60) % 60) + 'm',
     pad(seconds % 60) + 's',
   ].join(' ');
-  return (
-    <ExternalLink className="btn primary lab-release" href="https://mognum.pro/"
-      title={at ? new Date(target).toLocaleString('ru-RU', {dateStyle:'long', timeStyle:'short', timeZone:'Europe/Moscow'}) + ' МСК' : 'Дата релиза пока не утверждена'}>
-      Релиз <span className="lab-countdown">{at ? time : 'Дата уточняется'}</span>
-    </ExternalLink>
-  );
+  const title = at ? 'Начало релиза ' + new Date(target).toLocaleString('ru-RU',
+    {dateStyle:'long', timeStyle:'short', timeZone:'Europe/Moscow'}) + ' МСК' : 'Дата релиза пока не утверждена';
+  return <ExternalLink className="btn primary lab-release" href="https://mognum.pro/" title={title}>
+    Релиз <span className="lab-countdown">{at ? time : 'Дата уточняется'}</span>
+  </ExternalLink>;
 }
 
 export function Laboratories({ labs, releaseAt }: { labs: Lab[]; releaseAt: string | null }) {

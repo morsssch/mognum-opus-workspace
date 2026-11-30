@@ -222,17 +222,21 @@ test('браузер: доска, возврат задачи, PR от ветк�
   await login(page,origin);
   const clockPage = await browser.newPage({storageState:await context.storageState()});
   try {
-    // Exactly two seconds before the Moscow release, regardless of the machine's time zone.
-    await clockPage.clock.install({time:new Date('2026-12-13T20:59:57Z')});
-    await clockPage.clock.pauseAt(new Date('2026-12-13T20:59:58Z'));
+    // Exactly one day before the Moscow release, regardless of the machine's time zone.
+    await clockPage.clock.install({time:new Date('2026-12-12T20:59:59Z')});
+    await clockPage.clock.pauseAt(new Date('2026-12-12T21:00:00Z'));
     await clockPage.goto(origin);
     const timer = clockPage.locator('.lab-countdown');
-    await clockPage.getByRole('link',{name:'Релиз 00:00:02'}).waitFor();
+    await clockPage.getByRole('link',{name:'Релиз 01d 00h 00m 00s'}).waitFor();
     await clockPage.clock.runFor(1000);
-    assert.equal(await timer.textContent(),'00:00:01');
+    assert.equal(await timer.textContent(),'00d 23h 59m 59s');
+    await clockPage.clock.fastForward(86_397_000);
+    assert.equal(await timer.textContent(),'00d 00h 00m 02s');
+    await clockPage.clock.runFor(1000);
+    assert.equal(await timer.textContent(),'00d 00h 00m 01s');
     await clockPage.clock.runFor(4000);
-    assert.equal(await timer.textContent(),'00:00:00');
-    assert.equal(await clockPage.getByRole('link',{name:'Релиз 00:00:00'}).getAttribute('href'),'https://mognum.pro/');
+    assert.equal(await timer.textContent(),'00d 00h 00m 00s');
+    assert.equal(await clockPage.getByRole('link',{name:'Релиз 00d 00h 00m 00s'}).getAttribute('href'),'https://mognum.pro/');
   } finally { await clockPage.close(); }
   const brand=page.locator('.sidebar .brand-mark');
   await brand.waitFor();

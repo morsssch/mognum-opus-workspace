@@ -51,8 +51,13 @@ function ReleaseButton({ at }: { at: string | null }) {
   }, [target]);
 
   const seconds = Math.max(0, Math.ceil((target - now) / 1000));
-  const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-    .map(value => String(value).padStart(2, '0')).join(':');
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const time = [
+    pad(Math.floor(seconds / 86400)) + 'd',
+    pad(Math.floor(seconds / 3600) % 24) + 'h',
+    pad(Math.floor(seconds / 60) % 60) + 'm',
+    pad(seconds % 60) + 's',
+  ].join(' ');
   return (
     <ExternalLink className="btn primary lab-release" href="https://mognum.pro/"
       title={at ? new Date(target).toLocaleString('ru-RU', {dateStyle:'long', timeStyle:'short', timeZone:'Europe/Moscow'}) + ' МСК' : 'Дата релиза пока не утверждена'}>

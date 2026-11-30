@@ -1,0 +1,9 @@
+:root { color-scheme: dark; background: #000; color: #fff; }
+body { margin: 0; }
+main { display: grid; place-items: center; min-height: 100vh; min-height: 100svh; }
+#countdown {
+  font: 600 clamp(14px, 8.6vw, 260px)/1.1 ui-monospace, Menlo, Consolas, monospace;
+  letter-spacing: -.05em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

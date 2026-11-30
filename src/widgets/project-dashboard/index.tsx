@@ -6,6 +6,7 @@ import { Progress } from './ui/Progress';
 import { Queues } from './ui/Queues';
 import { Release } from './ui/Release';
 import { Documents } from './ui/Documents';
+import { Laboratories } from './ui/Laboratories';
 import './dashboard.css';
 
 export function ProjectDashboard() {
@@ -19,6 +20,7 @@ export function ProjectDashboard() {
           <CurrentWork model={model} onCreate={newTask} />
         )}
         <Queues model={model} />
+        {snapshot.labs?.length > 0 && <Laboratories labs={snapshot.labs} releaseAt={snapshot.releaseAt} />}
       </div>
       <div className="dashboard-column">
         <Progress model={model} />

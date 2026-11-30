@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { assemble, options } from '../server.mjs';
@@ -16,12 +16,12 @@ async function freePort() {
   await new Promise(resolve => temp.close(resolve));
   return port;
 }
-async function harness(t, path = ':memory:', fake = githubFixture(), githubOptions = {required}) {
+async function harness(t, path = ':memory:', fake = githubFixture(), githubOptions = {required}, labs = {}) {
   const port = await freePort();
   const origin = 'http://127.0.0.1:'+port;
   const github = githubApi({repo:fixtureRepo,token:'tests',request:fake.request,base:'develop',checksApp:'github-actions',...githubOptions});
   const app = assemble({origin,host:'127.0.0.1:'+port,port,repo:fixtureRepo,repoId:fixtureId,base:'develop',intervals:false,
-    dbPath:path,ownerPassword:'test-mors-2026',ownerGitHub:'mors-fixture',github,required:githubOptions.required,webhookSecret:fixtureSecret});
+    dbPath:path,ownerPassword:'test-mors-2026',ownerGitHub:'mors-fixture',github,required:githubOptions.required,webhookSecret:fixtureSecret,...labs});
   await new Promise((resolve,reject) => app.server.listen(port,'127.0.0.1',resolve).once('error',reject));
   t.after(() => app.close());
   async function request(path, method='GET', body, cookie, extra={}) {
@@ -78,6 +78,103 @@ async function harness(t, path = ':memory:', fake = githubFixture(), githubOptio
   }
   return { ...app, fake, cookies, request, post, login, good, makeTask, fetchTask, change, token, rpc, call, value, webhook, handoff, approve, attached };
 }
+
+test('рабочий сайт привязывает шесть настоящих логинов к лабораториям, другие установки подключаются отдельно', () => {
+  const production = {PUBLIC_ORIGIN:'https://platform.mognum.pro'};
+  const config = options(production);
+  assert.equal(config.labSitesRoot,'/srv/mognum-dev/sites');
+  assert.deepEqual(config.labMembers,{artur:'artur',mors:'nikita',vanya:'ivan',slava:'slava',andrey:'andrey',dima:'dima'});
+  assert.deepEqual(options({...production,LAB_MEMBERS:'{}'}).labMembers,{});
+  assert.equal(options({}).labSitesRoot,undefined);
+  assert.deepEqual(options({PUBLIC_ORIGIN:'https://staging.example.org'}).labMembers,{});
+});
+
+test('персональные лаборатории: публикация по действующему ключу только в свой каталог', async t => {
+  const root = await mkdtemp(join(tmpdir(),'mognum-labs-'));
+  t.after(() => rm(root,{recursive:true,force:true}));
+  const members = {artur:'artur',mors:'nikita',andrey:'andrey',slava:'slava',ivan:'ivan',dima:'dima'};
+  for (const dir of [...Object.values(members),'shared']) await mkdir(join(root,dir));
+  await writeFile(join(root,'shared','index.html'),'shared build');
+  const h = await harness(t,':memory:',githubFixture(),{required},{labSitesRoot:root,labMembers:members});
+  for (const id of ['ivan','dima','guest']) {
+    h.good(await h.post('owner','/members',{id,name:id,role:'member',password:'test-'+id+'-2026'}),201);
+    h.cookies[id]=await h.login(id);
+  }
+  const encode = (path,bytes) => ({path,data:Buffer.from(bytes).toString('base64')});
+  const jpeg = Buffer.from([255,216,255,217]);
+  const build = text => [encode('index.html','<title>'+text+'</title>'), encode('assets/game.bin',[0,255,1,7]),encode('lab-preview.jpg',jpeg)];
+  const dashboard = async () => h.good(await h.request('/api/state','GET',null,h.cookies.artur));
+  const initial = await dashboard();
+  assert.equal(Date.parse(initial.releaseAt),Date.UTC(2026,11,13,21));
+  assert.ok(initial.labs.every(lab => lab.published === false && !lab.preview));
+  const keys = new Map(), versions = new Map();
+  for (const [member,lab] of Object.entries(members)) {
+    const key = await h.token(member==='mors'?'owner':member);
+    keys.set(lab,key);
+    const info = h.value(await h.call(key,'get_my_lab'));
+    assert.equal(info.url,'https://'+lab+'.mognum.pro/');
+    assert.equal(info.revision,'empty');
+    const args = {expectedRevision:'empty',files:build(lab)};
+    for (const target of ['dev',lab==='slava'?'nikita':'slava']) {
+      assert.equal(h.good(await h.call(key,'publish_my_lab',{...args,lab:target})).result.isError,true);
+    }
+    const published = h.value(await h.call(key,'publish_my_lab',args));
+    assert.deepEqual(h.value(await h.call(key,'publish_my_lab',args)),published);
+    versions.set(lab,published.revision);
+    const index = await readFile(join(root,lab,'index.html'),'utf8');
+    assert.ok(index.includes('./mognum-builds/'+published.revision+'/index.html'));
+    const dir = join(root,lab,'mognum-builds',published.revision);
+    assert.equal(await readFile(join(dir,'index.html'),'utf8'),'<title>'+lab+'</title>');
+    assert.deepEqual(await readFile(join(dir,'assets/game.bin')),Buffer.from([0,255,1,7]));
+  }
+  const key = keys.get('slava'), base = versions.get('slava');
+  const {preview} = (await dashboard()).labs.find(lab => lab.name === 'Слава');
+  assert.ok(preview.endsWith(base));
+  assert.equal((await h.request(preview)).code,401);
+  const shot = await h.request(preview,'GET',null,h.cookies.artur);
+  assert.equal(shot.headers.get('content-type'),'image/jpeg');
+  assert.deepEqual(shot.raw,jpeg);
+  const denied = async files => assert.equal(h.good(await h.call(key,'publish_my_lab',{expectedRevision:base,files})).result.isError,true);
+  await denied([encode('other.html','missing entry')]);
+  await denied([encode('index.html','new'),encode('../other.html','invalid path')]);
+  await denied([encode('index.html','new'),encode('assets','file'),encode('assets/file','nested')]);
+  await denied([{path:'index.html',data:'invalid base64'}]);
+  assert.equal(h.value(await h.call(key,'get_my_lab')).revision,base);
+  const race = await Promise.all(['one','two'].map(label => h.call(key,'publish_my_lab',{expectedRevision:base,files:build(label)})));
+  assert.equal(race.filter(response=>!h.good(response).result.isError).length,1);
+  const current=h.value(await h.call(key,'get_my_lab')).revision;
+  assert.notEqual(current,base);
+  assert.equal((await h.request(preview,'GET',null,h.cookies.artur)).code,404);
+  assert.ok((await dashboard()).labs.find(lab => lab.name === 'Слава').preview.endsWith(current));
+  assert.equal(h.good(await h.call(key,'publish_my_lab',{expectedRevision:base,files:build('outdated')})).result.isError,true);
+  assert.equal(h.value(await h.call(key,'get_my_lab')).revision,current);
+  for (const [lab,otherKey] of keys) {
+    if (lab!=='slava') assert.equal(h.value(await h.call(otherKey,'get_my_lab')).revision,versions.get(lab));
+  }
+  assert.deepEqual(await readdir(join(root,'shared')),['index.html']);
+  assert.equal(await readFile(join(root,'shared','index.html'),'utf8'),'shared build');
+  const guest=await h.token('guest');
+  assert.ok(!h.good(await h.rpc(guest,'tools/list')).result.tools.some(tool=>tool.name==='publish_my_lab'));
+  assert.equal(h.good(await h.call(guest,'publish_my_lab',{expectedRevision:'empty',files:build('guest')})).result.isError,true);
+  const args={expectedRevision:current,files:build('unauthorized')};
+  const {id}=h.good(await h.request('/api/tokens','GET',null,h.cookies.slava))[0];
+  h.good(await h.post('slava','/tokens/revoke',{id}));
+  assert.equal((await h.call(key,'publish_my_lab',args)).code,401);
+  assert.equal((await h.call('invalid','publish_my_lab',args)).code,401);
+  // Human admin content must survive adoption and retries.
+  await writeFile(join(root,'artur','index.html'),'manual');
+  assert.equal(h.good(await h.call(keys.get('artur'),'publish_my_lab',{expectedRevision:versions.get('artur'),files:build('auto')})).result.isError,true);
+  assert.equal(await readFile(join(root,'artur','index.html'),'utf8'),'manual');
+  for (const scope of ['dev','review','docs']) {
+    h.store.run("UPDATE tokens SET scope=? WHERE member='ivan' AND scope!='human'",scope);
+    assert.ok(!h.good(await h.rpc(keys.get('ivan'),'tools/list')).result.tools.some(tool=>tool.name==='publish_my_lab'));
+    assert.equal(h.good(await h.call(keys.get('ivan'),'publish_my_lab',args)).result.isError,true);
+  }
+  h.store.run("UPDATE tokens SET expires=0 WHERE member='artur' AND scope='agent'");
+  assert.equal((await h.call(keys.get('artur'),'publish_my_lab',args)).code,401);
+  h.good(await h.post('owner','/members/dima',{active:false}));
+  assert.equal((await h.call(keys.get('dima'),'publish_my_lab',args)).code,401);
+});
 
 test('сверка PR с отключённым Checks API сохраняет человеческое ревью', async t => {
   const config = options({GITHUB_CHECKS_MODE:'off', GITHUB_TOKEN:'fixture', GITHUB_WEBHOOK_SECRET:fixtureSecret});
@@ -602,7 +699,6 @@ test('HMAC, двойная доставка, доставка не по поря
 });
 test('состояние и очередь SQLite доступны после повторного открытия базы',async t => {
   const folder=await mkdtemp(join(tmpdir(),'mognum-restart-'));
-  t.after(() => rm(folder,{recursive:true,force:true}));
   const file=join(folder,'workspace.sqlite');
   const first=await harness(t,file);
   const task=await first.makeTask({assignee:'andrey'});
@@ -610,6 +706,7 @@ test('состояние и очередь SQLite доступны после п
   await first.webhook(pr);
   await first.close();
   const second=await harness(t,file,first.fake);
+  t.after(() => rm(folder,{recursive:true,force:true,maxRetries:3}));
   await second.sync.work();
   assert.equal(second.fetchTask(task.id).pr.number,pr.number);
   assert.equal(second.sync.state().deliveries.find(row=>row.status==='done').count,1);

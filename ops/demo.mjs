@@ -50,12 +50,16 @@ const fixtureAction = async (actor,input,{workspace,sync}) => {
   await sync.work();
   return await sync.refresh(pr.number);
 };
-const app = assemble({origin,host:'127.0.0.1:'+port,port,bind:'127.0.0.1',repo:fixtureRepo,repoId:fixtureId,base:'develop',
+const labSitesRoot = path+'.labs';
+const labMembers = {artur:'artur',mors:'nikita',ivan:'ivan',slava:'slava',andrey:'andrey',dima:'dima'};
+for (const lab of Object.values(labMembers)) mkdirSync(resolve(labSitesRoot,lab),{recursive:true});
+const app = assemble({origin,host:'127.0.0.1:'+port,port,bind:'127.0.0.1',repo:fixtureRepo,repoId:fixtureId,base:'develop',labSitesRoot,labMembers,
+  releaseAt:process.env.GAME_RELEASE_AT,
   github,webhookSecret:fixtureSecret,dbPath:path,ownerPassword:'demo-mors-2026',ownerGitHub:'mors-fixture',demo:true});
 const {workspace:w,store,sync} = app;
 const owner = {id:'mors',role:'owner',github:'mors-fixture'};
 if (!w.settings('demoSeeded')) {
-  for (const [id,name,role] of [['andrey','Андрей','member'],['slava','Слава','tech'],['artur','Артур','lead']]) {
+  for (const [id,name,role] of [['andrey','Андрей','member'],['slava','Слава','tech'],['artur','Артур','lead'],['ivan','Иван','member'],['dima','Дима','member']]) {
     if (!w.people().some(p => p.id === id)) w.addMember(owner,{id,name,role,github:id+'-fixture',password:`demo-${id}-2026`});
   }
   if (!w.list('doc').length) {

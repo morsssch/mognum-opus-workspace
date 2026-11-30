@@ -111,6 +111,7 @@ async function verifyDashboardStates(page) {
       state.docs=state.docs.slice(0,1);
       state.latestRelease=null;
     } else if (variant==='busy') {
+      state.releaseAt=new Date(Date.now()+86_400_000).toISOString();
       state.latestRelease=null;
       const source=state.tasks.find(task=>task.status==='active');
       const own=Array.from({length:2},(_,i)=>({
@@ -172,7 +173,16 @@ async function verifyDashboardStates(page) {
     const order=await page.locator('.project-dashboard section').evaluateAll(sections=>sections
       .map(section=>({title:section.querySelector('h2').textContent,top:section.getBoundingClientRect().top}))
       .sort((a,b)=>a.top-b.top).map(section=>section.title));
-    assert.deepEqual(order,['Моя задача','Моё ревью','Свободные задачи','Задачи по статусам','Последнее слияние','Свежие документы']);
+    assert.deepEqual(order,['Моя задача','Моё ревью','Свободные задачи','Лаборатории','Задачи по статусам','Последнее слияние','Свежие документы']);
+    const labs = page.getByRole('region',{name:'Лаборатории'});
+    assert.match(await labs.getByRole('link',{name:/Ваша лаборатория/}).getAttribute('href'),/^https:\/\/andrey\.mognum\.pro\/$/);
+    assert.equal(await labs.getByRole('listitem').count(),6);
+    assert.equal(await labs.getByRole('link').count(),8);
+    assert.equal(await labs.getByRole('link',{name:'Предварительная сборка'}).getAttribute('href'),'https://dev.mognum.pro/');
+    assert.equal(await labs.getByRole('link',{name:/^Релиз/}).getAttribute('href'),'https://mognum.pro/');
+    for (const host of ['artur','nikita','ivan','slava','andrey','dima','dev']) {
+      assert.equal(await labs.locator('a[href="https://'+host+'.mognum.pro/"]').count(),1);
+    }
     if (screenshots) await capture(page,join(screenshots,'Главная на телефоне.png'));
     await page.setViewportSize({width:1440,height:1010});
     await page.getByRole('link',{name:'Все мои задачи',exact:true}).click();
@@ -188,7 +198,6 @@ async function verifyDashboardStates(page) {
 
 test('браузер: доска, возврат задачи, PR от ветки до истории, документы, вложения и мобильная версия',async t=>{
   const folder=await mkdtemp(join(tmpdir(),'mognum-browser-'));
-  t.after(()=>rm(folder,{recursive:true,force:true}));
   const reserve = createServer().listen(0,'127.0.0.1');
   await new Promise((resolve,reject)=>reserve.once('listening',resolve).once('error',reject));
   const port=reserve.address().port;
@@ -197,6 +206,7 @@ test('браузер: доска, возврат задачи, PR от ветк�
   const child=spawn(process.execPath,['ops/demo.mjs'],{env:{...process.env,PORT:String(port),DEMO_DB:join(folder,'demo.sqlite')},stdio:['ignore','pipe','pipe','ipc']});
   t.after(async()=>{
     if (child.exitCode === null && child.signalCode === null) await new Promise(resolve=>{child.once('exit',resolve);child.kill('SIGTERM');});
+    await rm(folder,{recursive:true,force:true,maxRetries:3});
   });
   await waitReady(child,port);
   const browser=await chromium.launch({headless:true,...(process.env.MOGNUM_CHROME ? {executablePath:process.env.MOGNUM_CHROME} : {})});
@@ -211,6 +221,38 @@ test('браузер: доска, возврат задачи, PR от ветк�
     if (message.type()==='error' && /Content Security Policy|Refused to load/.test(message.text())) errors.push(message.text());
   });
   await login(page,origin);
+  const clockPage = await browser.newPage({storageState:await context.storageState()});
+  try {
+    // Exactly one day before the Moscow release, regardless of the machine's time zone.
+    await clockPage.clock.install({time:new Date('2026-12-12T20:59:59Z')});
+    await clockPage.clock.pauseAt(new Date('2026-12-12T21:00:00Z'));
+    await clockPage.goto(origin);
+    const timer = clockPage.locator('.lab-countdown');
+    await clockPage.getByRole('link',{name:'Релиз 01d 00h 00m 00s'}).waitFor();
+    await clockPage.clock.runFor(1000);
+    assert.equal(await timer.textContent(),'00d 23h 59m 59s');
+    await clockPage.clock.fastForward(86_397_000);
+    assert.equal(await timer.textContent(),'00d 00h 00m 02s');
+    await clockPage.clock.runFor(1000);
+    assert.equal(await timer.textContent(),'00d 00h 00m 01s');
+    assert.equal(await clockPage.getByRole('link',{name:/^Релиз/}).getAttribute('href'),'https://mognum.pro/');
+    await clockPage.clock.runFor(1000);
+    assert.equal(await timer.textContent(),'00d 00h 00m 00s');
+    assert.equal(await clockPage.getByRole('link',{name:'Релиз 00d 00h 00m 00s'}).getAttribute('href'),'https://mognum.pro/');
+    // Exercise the public virtual host against the local demo. Never contact the live domain.
+    await clockPage.route('https://mognum.pro/**', async route => {
+      const path = new URL(route.request().url()).pathname;
+      const response = await clockPage.request.get(origin+path,{headers:{Host:'mognum.pro'}});
+      await route.fulfill({response});
+    });
+    await clockPage.clock.setSystemTime(new Date('2026-12-13T20:59:58Z'));
+    await clockPage.goto('https://mognum.pro/');
+    await clockPage.getByText('00d 00h 00m 02s',{exact:true}).waitFor();
+    assert.equal((await clockPage.locator('body').innerText()).trim(),'00d 00h 00m 02s');
+    await clockPage.clock.runFor(2000);
+    assert.equal(await clockPage.locator('#countdown').textContent(),'00d 00h 00m 00s');
+    assert.equal((await clockPage.request.get(origin+'/api/state',{headers:{Host:'mognum.pro'}})).status(),404);
+  } finally { await clockPage.close(); }
   const brand=page.locator('.sidebar .brand-mark');
   await brand.waitFor();
   assert.match(await brand.evaluate(mark=>getComputedStyle(mark).maskImage),/mognum-logo/);

@@ -7,6 +7,8 @@ import { checkPassword, fail, hash, imageContentType, need, now, openStore, pack
 import { createWorkspace } from './lib/workspace.mjs';
 import { createSync, githubApi } from './lib/github.mjs';
 import { createMcp } from './lib/mcp.mjs';
+import { createLabs } from './lib/labs.mjs';
+import launch from './landing/release.json' with {type:'json'};
 import { mcpGuidePath } from './src/shared/lib/task-prompts.mjs';
 
 const cookies = value => /(?:^|;\s*)mognum_session=([A-Za-z0-9_-]{43})(?:;|$)/.exec(value ?? '')?.[1];
@@ -54,8 +56,17 @@ async function json(req, max = 180_000) {
 }
 
 export function assemble(opts) {
+  const releaseAt = opts.releaseAt || launch.releaseAt;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(releaseAt) || !Number.isFinite(Date.parse(releaseAt))) {
+    throw new Error('Для GAME_RELEASE_AT укажите дату и время ISO 8601 с часовым поясом.');
+  }
   const { origin, host, repo, repoId, base, demo, dbPath, webhookSecret, github, intervals = true } = opts;
   const assets = loadClient();
+  const publicAssets = new Map([
+    ['/', ['index.html','text/html; charset=utf-8']], ['/clock.js',['clock.js','text/javascript; charset=utf-8']],
+    ['/launch.css',['launch.css','text/css; charset=utf-8']], ['/favicon.png',['favicon.png','image/png']],
+  ].map(([route,[file,type]]) => [route,{type,body:readFileSync(new URL('./landing/'+file,import.meta.url))}]));
+  publicAssets.set('/release.json',{type:'application/json',body:JSON.stringify({releaseAt})});
   const secure = origin.startsWith('https:');
   if (opts.requireExistingDb) {
     const file = statSync(dbPath,{throwIfNoEntry:false});
@@ -72,7 +83,8 @@ export function assemble(opts) {
   }
   if (!binding) workspace.putSetting('projectBinding',{repoId,base});
   const sync = createSync(store, workspace, github, webhookSecret);
-  const rpc = createMcp(workspace, origin, sync, opts.required);
+  const labs = createLabs(opts.labSitesRoot,opts.labMembers);
+  const rpc = createMcp(workspace, origin, sync, opts.required, labs);
   const bootstrap = get("SELECT id FROM members WHERE role='owner'");
   if (!bootstrap) {
     run("INSERT INTO members(id,name,role,github,password) VALUES('mors','Морс','owner',?,?)",
@@ -129,6 +141,12 @@ export function assemble(opts) {
   }
   async function handle(req,res) {
     const { method, headers } = req;
+    if (headers.host === 'mognum.pro' && (origin === 'https://platform.mognum.pro' || demo)) {
+      if (method !== 'GET' && method !== 'HEAD') return finish(res,405,'',{Allow:'GET, HEAD'});
+      const item = publicAssets.get(new URL(req.url,'https://mognum.pro').pathname);
+      if (!item) return finish(res,404,'');
+      return finish(res,200,method === 'HEAD' ? undefined : item.body,{'Content-Type':item.type});
+    }
     if (headers.host !== host) fail(421,'Используйте адрес, указанный при запуске приложения.');
     const requestUrl = new URL(req.url, origin);
     const path = requestUrl.pathname;
@@ -150,12 +168,13 @@ export function assemble(opts) {
     if (path === '/mcp') {
       if (headers.origin && headers.origin !== origin) fail(403, 'Источник подключения не разрешён.');
       const supplied = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(headers.authorization ?? '')?.[1];
-      const agent = actor(supplied,'agent');
+      actor(supplied,'agent');
       res.setHeader('Vary','Origin');
       if (method !== 'POST') return finish(res,405,'',{Allow:'POST'});
       const version = headers['mcp-protocol-version'];
       if (version && !['2025-03-26','2025-06-18','2025-11-25'].includes(version)) fail(400,'Версия MCP не поддерживается.');
-      const reply = await rpc(agent,await json(req,30_000_000));
+      const payload = await json(req,30_000_000);
+      const reply = await rpc(actor(supplied,'agent'),payload);
       return reply ? send(res,reply) : finish(res,202,'');
     }
     if (method === 'POST' && headers.origin !== origin) fail(403,'Источник запроса не совпал.');
@@ -170,6 +189,12 @@ export function assemble(opts) {
     }
     const token = cookies(headers.cookie);
     const user = actor(token,'human');
+    const labPreview = /^\/api\/labs\/([a-z]+)\/preview$/.exec(path);
+    if (method === 'GET' && labPreview) {
+      return finish(res,200,labs.screenshot(labPreview[1],requestUrl.searchParams.get('v')),{
+        'Content-Type':'image/jpeg','Cache-Control':'private, max-age=86400',
+      });
+    }
     if (path === '/api/logout' && method === 'POST') {
       run('DELETE FROM tokens WHERE hash=?',hash(token));
       return send(res,{ok:true},200,{'Set-Cookie':cookie('',0)});
@@ -177,7 +202,7 @@ export function assemble(opts) {
     if (path === '/api/state' && method === 'GET') {
       const tasks = workspace.tasks(), {inbox,manualEntries} = workspace.submissions(user);
       const body = JSON.stringify({
-        user,demo,repo,base, origin, people:workspace.people(), tasks,
+        user,demo,repo,base, origin, people:workspace.people(), tasks, labs:labs.links(user.id), releaseAt,
         docs:workspace.list('doc'), docFolders:workspace.documentFolders(), inbox, manualEntries,
         orphans:tech(user) ? workspace.orphans() : [], sync:sync.state(),
         unseen:workspace.unseenCounts(user,inbox),
@@ -339,8 +364,13 @@ export function options(env = process.env) {
   }
   const ownerGitHub = env.OWNER_GITHUB?.toLowerCase();
   if (ownerGitHub) need(ownerGitHub,/^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/.test(ownerGitHub),'Проверьте GitHub-логин владельца.');
+  const teamPlatform = origin === 'https://platform.mognum.pro';
+  const labMembers = env.LAB_MEMBERS !== undefined ? JSON.parse(env.LAB_MEMBERS || '{}') :
+    teamPlatform ? {artur:'artur',mors:'nikita',vanya:'ivan',slava:'slava',andrey:'andrey',dima:'dima'} : {};
   return {
     origin, host:target.host, bind, port, repo, repoId, base, required,
+    labSitesRoot:env.LAB_SITES_ROOT ?? (teamPlatform ? '/srv/mognum-dev/sites' : undefined), labMembers,
+    releaseAt:env.GAME_RELEASE_AT,
     requireExistingDb:env.REQUIRE_EXISTING_DB === '1', trustProxy:env.TRUST_PROXY === '1',
     webhookSecret, ownerGitHub, ownerPassword:env.OWNER_PASSWORD, dbPath:resolve(env.DB_PATH || '.local/workspace.sqlite'),
     github:env.GITHUB_TOKEN ? githubApi({repo,token:env.GITHUB_TOKEN,base,required,checksApp:env.GITHUB_CHECKS_APP || 'github-actions'}) : null

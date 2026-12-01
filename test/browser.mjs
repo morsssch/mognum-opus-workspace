@@ -178,6 +178,9 @@ async function verifyDashboardStates(page) {
     assert.match(await labs.getByRole('link',{name:/Ваша лаборатория/}).getAttribute('href'),/^https:\/\/andrey\.mognum\.pro\/$/);
     assert.equal(await labs.getByRole('listitem').count(),6);
     assert.equal(await labs.getByRole('link').count(),8);
+    await labs.getByText('Скопировать свою лабораторию на GitHub',{exact:true}).click();
+    assert.equal(await labs.getByRole('link',{name:'скачайте утилиту'}).getAttribute('href'),'/guides/copy-lab-to-github.mjs');
+    await labs.getByText('Скопировать свою лабораторию на GitHub',{exact:true}).click();
     assert.equal(await labs.getByRole('link',{name:'Предварительная сборка'}).getAttribute('href'),'https://dev.mognum.pro/');
     assert.equal(await labs.getByRole('link',{name:/^Релиз/}).getAttribute('href'),'https://mognum.pro/');
     for (const host of ['artur','nikita','ivan','slava','andrey','dima','dev']) {

@@ -135,6 +135,10 @@
 }
 .lab-caption small { color: var(--accent); font-size: var(--text-xs); }
 .lab-caption svg { color: var(--muted); }
+.lab-copy { margin-block: var(--space-2); font-size: var(--text-sm); }
+.lab-copy summary { cursor: pointer; color: var(--accent); }
+.lab-copy p { margin: var(--space-2) 0; }
+.lab-copy code { overflow-wrap: anywhere; }
 .lab-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

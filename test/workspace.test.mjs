@@ -108,6 +108,10 @@ test('персональные лаборатории: публикация по
   assert.equal(Date.parse(initial.releaseAt),Date.UTC(2026,11,13,21));
   assert.ok(initial.labs.every(lab => lab.published === false && !lab.preview));
   const keys = new Map(), versions = new Map();
+  const exportUrl = '/api/me/lab/github-snapshot';
+  assert.equal((await h.request(exportUrl)).code,401);
+  assert.equal((await h.request(exportUrl,'GET',null,h.cookies.guest)).code,403);
+  assert.equal((await h.request(exportUrl,'GET',null,h.cookies.artur)).code,404);
   for (const [member,lab] of Object.entries(members)) {
     const key = await h.token(member==='mors'?'owner':member);
     keys.set(lab,key);
@@ -128,6 +132,13 @@ test('персональные лаборатории: публикация по
     assert.deepEqual(await readFile(join(dir,'assets/game.bin')),Buffer.from([0,255,1,7]));
   }
   const key = keys.get('slava'), base = versions.get('slava');
+  for (const [member,lab] of Object.entries(members)) {
+    const snapshot = await h.request(exportUrl+'?lab=other','GET',null,h.cookies[member === 'mors' ? 'owner' : member]);
+    assert.equal(snapshot.code,200);
+    assert.match(snapshot.headers.get('content-disposition'),/mognum-lab\.mjs/);
+    const data = JSON.parse(snapshot.raw.toString().match(/^const embedded = (.+);$/m)[1]);
+    assert.deepEqual(data,{lab,revision:versions.get(lab),files:build(lab).sort((a,b)=>a.path.localeCompare(b.path))});
+  }
   const {preview} = (await dashboard()).labs.find(lab => lab.name === 'Слава');
   assert.ok(preview.endsWith(base));
   assert.equal((await h.request(preview)).code,401);

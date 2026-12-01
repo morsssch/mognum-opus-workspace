@@ -66,11 +66,22 @@ function ReleaseButton({ at }: { at: string | null }) {
 }
 
 export function Laboratories({ labs, releaseAt }: { labs: Lab[]; releaseAt: string | null }) {
+  const ownLab = labs.find(lab => lab.mine);
+  const slug = ownLab && new URL(ownLab.url).hostname.split('.')[0];
   return (
     <DashboardPanel title="Лаборатории" icon="terminal" className="dashboard-labs">
       <ul className="lab-cards">
         {labs.map(lab => <LabCard key={lab.url} lab={lab} />)}
       </ul>
+      {ownLab && <details className="lab-copy">
+        <summary>Скопировать свою лабораторию на GitHub</summary>
+        {ownLab.published ? <>
+          <p><a href="/api/me/lab/github-snapshot" download="mognum-lab.mjs">Скачать текущую сборку</a></p>
+          <p>В папке загрузки выполните <code>node mognum-lab.mjs OWNER/REPO</code>. Подставьте имя владельца и репозиторий GitHub, в который у вас есть доступ на запись.</p>
+          <p>Git сохранит сборку в ветку <code>lab/{slug}</code>. Для обновления скачайте свежий снимок. Нужны Node.js 24+ и Git.</p>
+        </> : <p>Для снимка с поддомена сначала опубликуйте сборку.</p>}
+        <p>Для копии с компьютера <a href="/guides/copy-lab-to-github.mjs" download>скачайте утилиту</a> и выполните <code>node copy-lab-to-github.mjs OWNER/REPO --from dist --lab {slug}</code>.</p>
+      </details>}
       <div className="lab-actions">
         <ExternalLink className="btn secondary" href="https://dev.mognum.pro/">Предварительная сборка</ExternalLink>
         <ReleaseButton at={releaseAt} />

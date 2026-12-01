@@ -151,6 +151,11 @@ export function assemble(opts) {
     if (headers.host !== host) fail(421,'Используйте адрес, указанный при запуске приложения.');
     const requestUrl = new URL(req.url, origin);
     const path = requestUrl.pathname;
+    if (method === 'GET' && path === '/guides/copy-lab-to-github.mjs') {
+      return finish(res,200,readFileSync(new URL('./ops/copy-lab-to-github.mjs',import.meta.url)),{
+        'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="copy-lab-to-github.mjs"',
+      });
+    }
     const asset = Object.hasOwn(assets,path) ? assets[path] : null;
     if (method === 'GET' && asset) return finish(res,200,asset.content,{
       'Content-Type':asset.type.startsWith('text/') ? asset.type+'; charset=utf-8' : asset.type,
@@ -190,6 +195,13 @@ export function assemble(opts) {
     }
     const token = cookies(headers.cookie);
     const user = actor(token,'human');
+    if (method === 'GET' && path === '/api/me/lab/github-snapshot') {
+      const snapshot = await labs.snapshot(user.id);
+      const script = readFileSync(new URL('./ops/copy-lab-to-github.mjs',import.meta.url),'utf8');
+      const body = script.replace('const embedded = null; /* MOGNUM_SNAPSHOT */',() => 'const embedded = '+JSON.stringify(snapshot)+';');
+      return finish(res,200,body,{'Content-Type':'application/octet-stream',
+        'Content-Disposition':'attachment; filename="mognum-lab.mjs"'});
+    }
     const labPreview = /^\/api\/labs\/([a-z]+)\/preview$/.exec(path);
     if (method === 'GET' && labPreview) {
       return finish(res,200,labs.screenshot(labPreview[1],requestUrl.searchParams.get('v')),{

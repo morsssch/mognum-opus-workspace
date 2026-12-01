@@ -65,6 +65,7 @@ export function assemble(opts) {
   const publicAssets = new Map([
     ['/', ['index.html','text/html; charset=utf-8']], ['/clock.js',['clock.js','text/javascript; charset=utf-8']],
     ['/launch.css',['launch.css','text/css; charset=utf-8']], ['/favicon.png',['favicon.png','image/png']],
+    ['/favicon.ico',['favicon.ico','image/x-icon']],
   ].map(([route,[file,type]]) => [route,{type,body:readFileSync(new URL('./landing/'+file,import.meta.url))}]));
   publicAssets.set('/release.json',{type:'application/json',body:JSON.stringify({releaseAt})});
   const secure = origin.startsWith('https:');

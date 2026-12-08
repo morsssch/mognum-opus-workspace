@@ -301,7 +301,7 @@ test('редактирование меняет поля задачи и пер�
   assert.equal(updated.assignee,'slava');
   assert.equal(updated.delegated,true);
   assert.equal(updated.attempt,2);
-  assert.match(updated.branch,/\/T-\d{3}-work-2$/);
+  assert.match(updated.branch,/\/T-\d{3}-interfeys-work-2$/);
 });
 test('два человека берут одну задачу, возврат освобождает её и меняет попытку',async t => {
   const h=await harness(t);
@@ -309,7 +309,7 @@ test('два человека берут одну задачу, возврат �
   const outcomes=await Promise.all([h.change('andrey',task.id,'claim',{},task.rev),h.change('slava',task.id,'claim',{},task.rev)]);
   assert.deepEqual(outcomes.map(i=>i.code).sort(),[200,409]);
   const first=h.fetchTask(task.id);
-  assert.match(first.branch,/\/T-001-work-1$/);
+  assert.match(first.branch,/\/T-001-menyu-work$/);
   h.good(await h.change(first.assignee,task.id,'release'));
   const other=first.assignee==='andrey'?'slava':'andrey';
   h.good(await h.change(other,task.id,'claim'));
@@ -389,7 +389,7 @@ test('MCP конкурентно берёт задачу, возвращает �
   assert.equal(brief.due,'2026-12-15');
   assert.equal(brief.criteria,task.criteria);
   assert.deepEqual(brief.checks,{required,status:null,head:null});
-  assert.match(brief.branch,/T-001-work-1$/);
+  assert.match(brief.branch,/T-001-work$/);
   const original=owner==='andrey' ? input : {...input,requestId:'claim-2'};
   assert.deepEqual(h.value(await h.call(winningKey,'claim_task',original)),brief);
   const release={taskId:task.id,rev:h.fetchTask(task.id).rev,requestId:'release-1'};
@@ -406,6 +406,20 @@ test('MCP конкурентно берёт задачу, возвращает �
   assert.deepEqual(h.value(await h.call(winningKey,'release_task',closed)),returned);
   assert.match(h.value(await h.call(losingKey,'claim_task',{taskId:task.id,rev:h.fetchTask(task.id).rev,requestId:'claim-next'})).branch,/T-001-work-2$/);
   assert.equal(h.good(await h.call(winningKey,'claim_task',original)).result.isError,true);
+});
+test('имя ветки использует slug агента или категорию + work, без -1 на первой попытке',async t => {
+  const h=await harness(t);
+  const agent=await h.token('slava');
+  const t1=await h.makeTask({title:'Хаб и HUD',tag:'Полёт и ловля'});
+  const b1=h.value(await h.call(agent,'claim_task',{taskId:t1.number,rev:t1.rev,requestId:'slug-1',slug:'hub-suggestion'}));
+  assert.equal(b1.branch,'slava/T-001-hub-suggestion');
+  h.value(await h.call(agent,'release_task',{taskId:t1.number,rev:h.fetchTask(t1.id).rev,requestId:'slug-rel-1'}));
+  const b1Retry=h.value(await h.call(agent,'claim_task',{taskId:t1.number,rev:h.fetchTask(t1.id).rev,requestId:'slug-2'}));
+  assert.equal(b1Retry.branch,'slava/T-001-hub-suggestion-2');
+
+  const t2=await h.makeTask({title:'Ловля с крыши',tag:'Полёт и ловля'});
+  const b2=h.value(await h.call(agent,'claim_task',{taskId:t2.number,rev:t2.rev,requestId:'cat-1'}));
+  assert.equal(b2.branch,'slava/T-002-polet-i-lovlya-work');
 });
 
 test('предложения задач попадают во входящие и создаются только после решения',async t => {

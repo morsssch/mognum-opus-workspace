@@ -344,6 +344,7 @@ export function assemble(opts) {
   }
   let closing;
   const close = () => closing ??= (async () => {
+    labs.dispose();
     timers.forEach(clearTimeout);
     if (server.listening) await new Promise((done, reject) => server.close(error => error ? reject(error) : done()));
     await sync.drain();

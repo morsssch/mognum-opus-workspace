@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { isIP } from 'node:net';
 import { checkPassword, fail, hash, imageContentType, need, now, openStore, packPassword, secret, str, tech } from './lib/core.mjs';
 import { createWorkspace } from './lib/workspace.mjs';
+import { personalReleases } from './lib/personal-release.mjs';
 import { createSync, githubApi } from './lib/github.mjs';
 import { createMcp } from './lib/mcp.mjs';
 import { createLabs } from './lib/labs.mjs';
@@ -84,6 +85,7 @@ export function assemble(opts) {
   }
   if (!binding) workspace.putSetting('projectBinding',{repoId,base});
   const sync = createSync(store, workspace, github, webhookSecret);
+  const personal = personalReleases({ store, workspace, sync, github });
   const labs = createLabs(opts.labSitesRoot,opts.labMembers);
   const rpc = createMcp(workspace, origin, sync, opts.required, labs);
   const bootstrap = get("SELECT id FROM members WHERE role='owner'");
@@ -167,6 +169,10 @@ export function assemble(opts) {
       });
     }
     if (method === 'GET' && path === '/health') return send(res,{ok:true});
+    if (method === 'POST' && path === '/api/personal-release/runner') {
+      if (headers.origin || headers.cookie) fail(403,'Только подписанные сообщения помощника.');
+      return send(res,await personal.runner(await json(req,16_384)));
+    }
     if (method === 'POST' && path === '/webhooks/github') {
       const result = sync.accept(headers,await bytes(req,2_000_000));
       return send(res,result,202);
@@ -195,6 +201,10 @@ export function assemble(opts) {
     }
     const token = cookies(headers.cookie);
     const user = actor(token,'human');
+    const releaseAction = /^\/api\/personal-release\/(status|preview|approve|cancel)$/.exec(path)?.[1];
+    if (releaseAction && method === (releaseAction==='status' ? 'GET' : 'POST')) {
+      return send(res,await personal.human(user,releaseAction,method==='POST'?await json(req,12_000):{}));
+    }
     if (method === 'GET' && path === '/api/me/lab/github-snapshot') {
       const snapshot = await labs.snapshot(user.id);
       const script = readFileSync(new URL('./ops/copy-lab-to-github.mjs',import.meta.url),'utf8');
@@ -215,7 +225,7 @@ export function assemble(opts) {
     if (path === '/api/state' && method === 'GET') {
       const tasks = workspace.tasks(), {inbox,manualEntries} = workspace.submissions(user);
       const body = JSON.stringify({
-        user,demo,repo,base, origin, people:workspace.people(), tasks, labs:labs.links(user.id), releaseAt,
+        user,demo,repo,base, origin, personalRelease:personal.allowed(user), people:workspace.people(), tasks, labs:labs.links(user.id), releaseAt,
         docs:workspace.list('doc'), docFolders:workspace.documentFolders(), inbox, manualEntries,
         orphans:tech(user) ? workspace.orphans() : [], sync:sync.state(),
         unseen:workspace.unseenCounts(user,inbox),

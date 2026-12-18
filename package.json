@@ -11,7 +11,7 @@
     "start": "node server.mjs",
     "demo": "node ops/demo.mjs",
     "test": "node --test test/*.test.mjs",
-    "test:browser": "node --test test/browser.mjs",
+    "test:browser": "node --test test/browser.mjs test/personal-release-browser.mjs",
     "test:mcp-client": "node --test test/mcp-client.mjs",
     "typecheck": "tsc --noEmit"
   },

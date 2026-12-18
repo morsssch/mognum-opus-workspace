@@ -143,6 +143,8 @@ export function useWorkspaceView() {
       : snapshot.people.find((person) => person.id === id)?.name || id || 'Не назначен';
   const repoUrl = 'https://github.com/' + snapshot.repo.split('/').map(encodeURIComponent).join('/');
   const canLead = ['owner', 'lead'].includes(snapshot.user.role);
+  const canRelease = snapshot.personalRelease === true && snapshot.user.scope === 'human' &&
+    snapshot.user.id === 'artur' && snapshot.user.role === 'lead' && snapshot.user.github === 'archberg';
   const canTech = ['owner', 'tech'].includes(snapshot.user.role);
-  return { snapshot, userName, repoUrl, canLead, canTech };
+  return { snapshot, userName, repoUrl, canLead, canTech, canRelease };
 }

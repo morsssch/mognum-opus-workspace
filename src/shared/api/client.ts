@@ -4,6 +4,8 @@ import type {
   InboxItem,
   InboxUnseen,
   IssuedToken,
+  PersonalReleasePreview,
+  PersonalReleaseRun,
   Release,
   Role,
   Session,
@@ -16,10 +18,14 @@ import type {
 
 type JsonPayload = Record<string, unknown>;
 interface Reads {
+  '/personal-release/status': { run: PersonalReleaseRun | null; pairingId?: string | null };
   '/session': Session;
   '/tokens': TokenRecord[];
 }
 interface Writes {
+  '/personal-release/preview': PersonalReleasePreview;
+  '/personal-release/approve': { run: PersonalReleaseRun | null };
+  '/personal-release/cancel': { run: PersonalReleaseRun | null };
   '/login': { ok: true };
   '/logout': { ok: true };
   '/members': { id: string; role: Role };

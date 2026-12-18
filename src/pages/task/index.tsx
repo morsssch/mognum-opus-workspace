@@ -45,7 +45,7 @@ interface TaskWorkflowProps {
 }
 
 function NextStep({ task, me, eligible, actions, github }: TaskWorkflowProps) {
-  const { snapshot, repoUrl, userName } = useWorkspaceView();
+  const { snapshot, repoUrl, userName, canRelease } = useWorkspaceView();
   const p = task.pr;
   const decision = leadDecision(task, snapshot.user);
   const sync = <GithubRefresh github={github} label="Обновить статус PR" variant="secondary" />;
@@ -84,6 +84,13 @@ function NextStep({ task, me, eligible, actions, github }: TaskWorkflowProps) {
       'Обновите статус из GitHub',
       'Последняя проверка могла устареть. Обновите её перед ревью или слиянием.',
       sync,
+    ];
+  else if (['approved', 'behind'].includes(task.status) && task.approval?.source === 'release' &&
+    task.approval.head === p?.head && task.approval.base === p.baseHead)
+    next = [
+      'Выпуск подтверждён',
+      'Слияние выполнит помощник. Дождитесь результата.',
+      canRelease ? <ActionLink href="#release" icon="package">Ход выпуска</ActionLink> : openPr(),
     ];
   else if (task.status === 'approved' && decision) {
     next = [
@@ -200,6 +207,9 @@ function GitStatus({
   const { snapshot, userName } = useWorkspaceView();
   const p = task.pr;
   const decision = leadDecision(task, snapshot.user);
+  const approval = task.completed ? task.completed.approval : task.approval;
+  const release = approval?.source === 'release' &&
+    (task.completed || (approval.head === p?.head && approval.base === p.baseHead)) ? approval : null;
   const showSync = p
     ? task.status !== 'stale' && !(task.status === 'checks' && me && task.handoff)
     : task.assignee && !me;
@@ -228,6 +238,14 @@ function GitStatus({
       </div>
       {task.completed?.approval?.source === 'github' && (
         <p className="small muted">Ревью пройдено в GitHub · {userName(task.completed.approval.by)}</p>
+      )}
+      {release && (
+        <section className="info">
+          <h3>Принято в составе выпуска</h3>
+          <p>{userName(release.by)} · {date(release.at)}</p>
+          <p className="prose">{release.note}</p>
+          {release.ciRun && <ExternalLink href={release.ciRun}>Проверки GitHub</ExternalLink>}
+        </section>
       )}
       {decision && (
         <section className="info">
@@ -265,7 +283,7 @@ function GitStatus({
           {eligible && (
             <Button variant="quiet" icon="copy" onClick={actions.copyReview}>Скопировать промпт для проверки</Button>
           )}
-          {task.route === 'technical' && !decision && (
+          {task.route === 'technical' && !decision && !release && (
             <p className="small muted">Техническое ревью проводит владелец, технический администратор или руководитель под личную ответственность.</p>
           )}
           {p?.manual && <p className="small muted">Ручная привязка{p.manual.reason && <> · {p.manual.reason}</>}</p>}
@@ -274,7 +292,8 @@ function GitStatus({
               Результат проверил {userName(task.handoff.by)} — {date(task.handoff.at)}
             </p>
           )}
-          {task.approval?.head === p?.head && task.approval && task.approval.source !== 'lead' && (
+          {task.approval?.head === p?.head && task.approval &&
+            task.approval.source !== 'lead' && task.approval.source !== 'release' && (
             <>
               <p className="small muted">
                 Ревью записал {userName(task.approval.by)} — {date(task.approval.at)}

@@ -109,13 +109,41 @@ interface ReviewApproval extends EventActor {
   base: string | null;
   note: string;
   route: ReviewRoute;
-  source?: 'github' | 'lead';
+  source?: 'github' | 'lead' | 'release';
+  ciRun?: string;
   github?: string;
 }
 export interface Release {
   tag: string;
   commit: string;
   at: string;
+}
+export interface PersonalReleasePreview {
+  id: string;
+  fingerprint: string;
+  develop: string;
+  main: string;
+  expiresAt: string;
+  items: Array<{
+    branch: string;
+    head: string;
+    taskId: number | null;
+    title: string;
+    pr: number | null;
+    files: string[];
+    protectedFiles: string[];
+    technical: boolean;
+  }>;
+  releaseFiles: string[];
+  releasePr: number | null;
+}
+export interface PersonalReleaseRun {
+  id: string;
+  state: 'running' | 'failed' | 'cancelled' | 'done';
+  message: string;
+  updatedAt: string;
+  expiresAt: string;
+  progress: Array<{ at: string; text: string; url?: string }>;
 }
 export interface CompletedTask extends EventActor {
   merge: string;
@@ -258,6 +286,7 @@ export interface InboxNotification {
 }
 export type InboxUnseen = Record<InboxNotificationKind | 'all', number> & { refs: InboxNotification[] };
 export interface Snapshot {
+  personalRelease?: boolean;
   labs: {name: string; url: string; mine: boolean; published: boolean | null; preview: string | null}[];
   releaseAt: string | null;
   user: NonNullable<Session['user']>;

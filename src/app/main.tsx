@@ -11,6 +11,7 @@ import { HomePage } from '../pages/home/index';
 import { BoardPage } from '../pages/board/index';
 import { TaskPage } from '../pages/task/index';
 import { ReviewPage } from '../pages/review/index';
+import { ReleasePage } from '../pages/release/index';
 import { DocsPage, DocPage } from '../pages/documentation/index';
 import { HistoryPage } from '../pages/history/index';
 import { InboxPage } from '../pages/inbox/index';
@@ -32,6 +33,7 @@ const pages: Readonly<Partial<Record<string, ComponentType<ScreenProps>>>> = {
   board: BoardPage,
   task: TaskPage,
   review: ReviewPage,
+  release: ReleasePage,
   docs: DocsPage,
   doc: DocPage,
   write: EditorPage,
@@ -72,7 +74,7 @@ function Screen({ route }: { route: Route }) {
     <DialogProvider routeKey={route.path}>
       <Shell route={route} onLogout={clearDocumentDrafts}>
         <Page
-          key={route.page === 'board' ? route.id || 'all' : route.page}
+          key={route.page === 'board' ? route.id || 'all' : route.page === 'release' ? route.path : route.page}
           id={route.id}
           version={route.version}
           section={route.section}

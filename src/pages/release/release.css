@@ -1,0 +1,130 @@
+.personal-release {
+  max-width: 1160px;
+  overflow-wrap: anywhere;
+}
+.personal-release .stack {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.personal-release .stack > p,
+.personal-release .notice,
+.release-guide .start-guide {
+  margin: 0;
+}
+.release-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.release-guide .start-guide li::marker {
+  color: var(--accent);
+}
+.release-guide .start-guide p {
+  font-size: var(--text-sm);
+}
+@media (min-width: 1130px) {
+  .release-composer {
+    grid-template-columns: minmax(300px, .7fr) minmax(0, 1.3fr);
+  }
+}
+.personal-release .btn {
+  justify-self: start;
+  max-width: 100%;
+}
+.personal-release .tick {
+  min-height: 44px;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+.personal-release .tick input {
+  flex: none;
+  margin: 0;
+}
+.personal-release textarea {
+  min-height: 72px;
+}
+.personal-release .field-hint {
+  margin-top: var(--space-1);
+}
+.release-tasks .tick {
+  padding: var(--space-2) 0;
+}
+.release-tasks .tick + .tick {
+  border-top: 1px solid var(--line);
+}
+.release-branch {
+  display: block;
+  color: var(--muted-strong);
+  margin-top: var(--space-half);
+}
+.release-preview:focus {
+  outline: none;
+}
+.release-versions {
+  display: grid;
+  gap: var(--space-2);
+}
+.release-versions > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-half) var(--space-4);
+}
+.release-versions dt {
+  min-width: 9rem;
+}
+.release-versions dd {
+  margin: 0;
+}
+.release-items {
+  margin: 0;
+  padding: 0 0 0 var(--space-5);
+}
+.release-items li::marker {
+  color: var(--muted);
+}
+.release-files {
+  padding-inline-start: var(--space-5);
+  max-height: 16rem;
+  overflow: auto;
+  margin: 0;
+}
+.release-protected {
+  background: var(--control);
+  border-radius: var(--radius-control);
+  color: var(--ink-secondary);
+  padding: var(--space-3);
+  margin-top: var(--space-2);
+}
+.release-protected strong {
+  color: var(--status-warning);
+}
+.release-progress[data-state='done'] .section-header .icon {
+  color: var(--status-good);
+}
+.release-progress[data-state='running'] .section-header .icon {
+  color: var(--status-progress);
+}
+.release-progress[data-state='failed'] .section-header .icon {
+  color: var(--status-warning);
+}
+.release-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.release-events li {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) 0;
+}
+.release-events li + li {
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 600px) {
+  .release-events li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -14,6 +14,7 @@ const sections = [
   ['home', 'Главная', 'home'],
   ['board', 'Задачи', 'board'],
   ['review', 'Ревью', 'review'],
+  ['release', 'Выпуск', 'package'],
   ['docs', 'Документация', 'book'],
   ['history', 'История игры', 'history'],
   ['inbox', 'Входящие', 'inbox'],
@@ -25,7 +26,7 @@ type ShellProps = { route: Route; children: ReactNode; onLogout: () => void };
 export function Shell({ route, children, onLogout }: ShellProps) {
   const [menu, setMenu] = useState(false),
     [leaving, setLeaving] = useState(false);
-  const { snapshot } = useWorkspaceView(),
+  const { snapshot, canRelease } = useWorkspaceView(),
     { logout } = useWorkspace(),
     notify = useNotice(),
     github = useGithubSync();
@@ -86,6 +87,7 @@ export function Shell({ route, children, onLogout }: ShellProps) {
         </div>
         <nav aria-label="Разделы">
           {sections.map(([id, label, icon]) => {
+            if (id === 'release' && !canRelease) return null;
             const pending = id === 'inbox' ? snapshot.unseen.all : id === 'review' ? snapshot.unseenReviews.length : 0;
             return (
               <a

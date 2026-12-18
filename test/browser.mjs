@@ -199,7 +199,7 @@ async function verifyDashboardStates(page) {
   await heading(page,'Главная');
 }
 
-test('браузер: доска, возврат задачи, PR от ветки до истории, документы, вложения и мобильная версия',async t=>{
+async function openDemo(t) {
   const folder=await mkdtemp(join(tmpdir(),'mognum-browser-'));
   const reserve = createServer().listen(0,'127.0.0.1');
   await new Promise((resolve,reject)=>reserve.once('listening',resolve).once('error',reject));
@@ -214,6 +214,94 @@ test('браузер: доска, возврат задачи, PR от ветк�
   await waitReady(child,port);
   const browser=await chromium.launch({headless:true,...(process.env.MOGNUM_CHROME ? {executablePath:process.env.MOGNUM_CHROME} : {})});
   t.after(()=>browser.close());
+  return {folder,origin,child,browser};
+}
+
+test('браузер: руководитель лично принимает собственный технический PR',async t=>{
+  const {origin,child,browser}=await openDemo(t);
+  const page=await browser.newPage({viewport:{width:1440,height:1010}});
+  page.setDefaultTimeout(6500);
+  if (process.env.MOGNUM_AXE) await page.addInitScript({path:process.env.MOGNUM_AXE});
+  await login(page,origin,'artur');
+  const title='Проверить обновление инструкции агента';
+  const created=await page.request.post(origin+'/api/tasks',{headers:{origin},data:{
+    title,criteria:'Изменения AGENTS.md проверены.',risk:'technical',assignee:'artur',
+  }});
+  assert.equal(created.status(),201);
+  const {id,number}=await created.json();
+  await page.goto(origin+'/#task/'+id);
+  await fixtureAction(child,page,'pr','artur');
+  const open='Принять под ответственность';
+  await page.locator('.task-title-actions').getByText('Ожидает проверки GitHub',{exact:true}).waitFor();
+  assert.equal(await button(page,open).count(),0);
+  await fixtureAction(child,page,'check','artur');
+  await button(page,open).click();
+  const dialog=page.getByRole('dialog',{name:'Решение руководителя · '+number});
+  await dialog.getByText('Вы принимаете собственную работу.',{exact:true}).waitFor();
+  await dialog.getByText('AGENTS.md',{exact:true}).waitFor();
+  assert.equal(await button(dialog,'Отклонить').count(),0);
+  assert.equal(await dialog.getByRole('checkbox').count(),1);
+  const note='Проверил инструкцию и результаты CI для этого коммита.';
+  const reason=dialog.getByRole('textbox',{name:'Причина решения'});
+  const confirmed=dialog.getByRole('checkbox',{name:'Принимаю этот PR под личную ответственность'});
+  const submit=button(dialog,'Подтвердить решение');
+  assert.equal(await reason.evaluate(el=>el.required && el===document.activeElement),true);
+  assert.equal(await confirmed.evaluate(el=>el.required && !el.checked),true);
+  await reason.fill('  ');
+  await confirmed.check();
+  await submit.click();
+  await dialog.getByRole('alert').filter({hasText:'Укажите причину решения.'}).waitFor();
+  await button(dialog,'Отмена').click();
+
+  await nav(page,'Ревью');
+  const entry=page.locator('.review-ready .entry-row').filter({hasText:title});
+  await button(entry,open).click();
+  const state=await (await page.request.get(origin+'/api/state')).json();
+  const task=state.tasks.find(item=>item.id===id);
+  await dialog.getByText(task.pr.head,{exact:true}).waitFor();
+  await dialog.getByText(task.pr.baseHead,{exact:true}).waitFor();
+  await reason.fill(' '+note+' ');
+  await confirmed.check();
+  await audit(page,'Доступность решения руководителя');
+  if (process.env.MOGNUM_SCREEN_DIR) {
+    await mkdir(process.env.MOGNUM_SCREEN_DIR,{recursive:true});
+    await capture(page,join(process.env.MOGNUM_SCREEN_DIR,'Решение руководителя.png'));
+  }
+  await page.setViewportSize({width:320,height:740});
+  assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  await page.setViewportSize({width:1440,height:1010});
+  const path=origin+'/api/tasks/'+id+'/lead-approve';
+  const pending=Promise.withResolvers();
+  const requests=[];
+  await page.route(path,async route=>{
+    requests.push(route.request().postDataJSON());
+    await pending.promise;
+    await route.continue();
+  });
+  try {
+    await Promise.all([page.waitForRequest(path),submit.click()]);
+    assert.equal(await submit.isDisabled(),true);
+    await dialog.locator('form').evaluate(form=>form.requestSubmit());
+  } finally {
+    pending.resolve();
+  }
+  await dialog.waitFor({state:'hidden'});
+  assert.deepEqual(requests,[{rev:task.rev,head:task.pr.head,base:task.pr.baseHead,reviewRef:task.reviewRef,confirmed:true,note}]);
+  const approved=page.locator('.entry-row').filter({hasText:title});
+  await approved.getByText(/Принято под личную ответственность/).waitFor();
+  await approved.getByRole('link',{name:/Просмотреть задачу/}).click();
+  await heading(page,'Выполните Merge в GitHub');
+  await page.reload();
+  await heading(page,'Принято под личную ответственность');
+  await page.locator('.task-git').getByText(note,{exact:true}).waitFor();
+  assert.equal(await button(page,open).count(),0);
+  await fixtureAction(child,page,'merge','artur');
+  await page.locator('.task-title-actions').getByText('Готово',{exact:true}).waitFor();
+  await heading(page,'Принято под личную ответственность');
+});
+
+test('браузер: доска, возврат задачи, PR от ветки до истории, документы, вложения и мобильная версия',async t=>{
+  const {folder,origin,child,browser}=await openDemo(t);
   const context=await browser.newContext({viewport:{width:1440,height:1010},permissions:['clipboard-read','clipboard-write']});
   if (process.env.MOGNUM_AXE) await context.addInitScript({path:process.env.MOGNUM_AXE});
   const page=await context.newPage();

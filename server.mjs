@@ -132,7 +132,7 @@ export function assemble(opts) {
   const send = (res, data, status = 200, headers = {}) => finish(res, status, JSON.stringify(data), { 'Content-Type':'application/json; charset=utf-8', ...headers });
 
   function taskAction(user, id, action, input) {
-    if (action !== 'approve' && action !== 'changes' && action !== 'handoff') return workspace.changeTask(user,id,action,input);
+    if (!['approve','lead-approve','changes','handoff'].includes(action)) return workspace.changeTask(user,id,action,input);
     const task = workspace.task(id);
     if (!task.pr) fail(409,'К задаче пока не привязан PR.');
     return sync.refresh(task.pr.number).then(result => {
@@ -289,7 +289,7 @@ export function assemble(opts) {
     }
     if (path === '/api/task-categories') return send(res,workspace.saveCategory(input));
     if (path === '/api/tasks') return send(res,workspace.createTask(user,input),201);
-    const task = /^\/api\/tasks\/(\d+)\/(claim|release|assign|replace|edit|attachments|result|comment|handoff|approve|changes|archive|restore)$/.exec(path);
+    const task = /^\/api\/tasks\/(\d+)\/(claim|release|assign|replace|edit|attachments|result|comment|handoff|approve|lead-approve|changes|archive|restore)$/.exec(path);
     if (task) return send(res,await taskAction(user,task[1],task[2],input));
     if (path === '/api/documents/manage') return send(res,workspace.manageDocuments(user,input));
     if (path === '/api/inbox') {

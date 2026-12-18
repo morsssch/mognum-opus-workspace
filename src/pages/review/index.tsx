@@ -1,5 +1,5 @@
 import { DisclosureSummary, Empty, PageTitle } from '../../shared/ui/index';
-import { canReviewTask, isProtectedReviewFor } from '../../entities/task/index';
+import { canLeadApproveTask, canReviewTask, isProtectedReviewFor } from '../../entities/task/index';
 import { useWorkspaceView } from '../../entities/workspace/index';
 import { ReviewEntry } from '../../widgets/review-entry';
 import './review.css';
@@ -10,7 +10,8 @@ export function ReviewPage() {
     (isProtectedReviewFor(t,snapshot.user) ||
       ['review', 'checks', 'approved', 'stale', 'incident', 'changes', 'closed', 'behind'].includes(t.status)),
   );
-  const ready = tasks.filter((t) => t.status === 'review' && canReviewTask(t, snapshot.user));
+  const ready = tasks.filter((t) => t.status === 'review' &&
+    (canReviewTask(t, snapshot.user) || canLeadApproveTask(t, snapshot)));
   const mergeable = tasks.filter((t) => t.status === 'approved');
   const protectedTasks = tasks.filter((t) => !ready.includes(t) && !mergeable.includes(t) && isProtectedReviewFor(t,snapshot.user));
   const rest = tasks.filter((t) => !ready.includes(t) && !mergeable.includes(t) && !protectedTasks.includes(t));

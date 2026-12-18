@@ -27,7 +27,9 @@ import {
   priorityLabels,
   TaskStatus,
   canEditTaskDescription,
+  canLeadApproveTask,
   canReviewTask,
+  leadDecision,
 } from '../../entities/task/index';
 import { AttachmentList } from '../../shared/ui/AttachmentList';
 import { errorMessage } from '../../shared/lib/format';
@@ -43,8 +45,9 @@ interface TaskWorkflowProps {
 }
 
 function NextStep({ task, me, eligible, actions, github }: TaskWorkflowProps) {
-  const { snapshot, repoUrl } = useWorkspaceView();
+  const { snapshot, repoUrl, userName } = useWorkspaceView();
   const p = task.pr;
+  const decision = leadDecision(task, snapshot.user);
   const sync = <GithubRefresh github={github} label="Обновить статус PR" variant="secondary" />;
   const openPr = (variant: 'primary' | 'secondary' = 'secondary') =>
     p &&
@@ -82,6 +85,18 @@ function NextStep({ task, me, eligible, actions, github }: TaskWorkflowProps) {
       'Последняя проверка могла устареть. Обновите её перед ревью или слиянием.',
       sync,
     ];
+  else if (task.status === 'approved' && decision) {
+    next = [
+      decision.mine ? 'Выполните Merge в GitHub' : 'Ожидается слияние в GitHub',
+      decision.mine
+        ? `Откройте PR из аккаунта @${decision.github}. Перед слиянием убедитесь, что коммиты PR и целевой ветки не изменились.`
+        : `Слияние выполняет ${userName(decision.by)} из аккаунта @${decision.github}.`,
+      <>
+        {openPr(decision.mine ? 'primary' : 'secondary')}
+        {eligible && go('Просмотреть ревью', actions.review, false)}
+      </>,
+    ];
+  }
   else if (task.status === 'approved')
     next = [
       'Можно сливать',
@@ -112,6 +127,15 @@ function NextStep({ task, me, eligible, actions, github }: TaskWorkflowProps) {
         ]
       : ['Нужна доработка', 'Передайте агенту замечания и продолжайте в той же ветке.', openPr()];
   }
+  else if (canLeadApproveTask(task, snapshot))
+    next = [
+      'Ожидается техническое ревью',
+      'Вы можете дождаться технического администратора или лично проверить и принять эту версию PR.',
+      <>
+        {go('Принять под ответственность', actions.leadApprove)}
+        {openPr()}
+      </>,
+    ];
   else if (task.status === 'review' && eligible)
     next = [
       'Запишите результат ревью',
@@ -175,6 +199,7 @@ function GitStatus({
 }: TaskWorkflowProps) {
   const { snapshot, userName } = useWorkspaceView();
   const p = task.pr;
+  const decision = leadDecision(task, snapshot.user);
   const showSync = p
     ? task.status !== 'stale' && !(task.status === 'checks' && me && task.handoff)
     : task.assignee && !me;
@@ -203,6 +228,13 @@ function GitStatus({
       </div>
       {task.completed?.approval?.source === 'github' && (
         <p className="small muted">Ревью пройдено в GitHub · {userName(task.completed.approval.by)}</p>
+      )}
+      {decision && (
+        <section className="info">
+          <h3>Принято под личную ответственность</h3>
+          <p>{userName(decision.by)} · {date(decision.at)}</p>
+          <p className="prose">{decision.note}</p>
+        </section>
       )}
       {task.assignee && (
         <details className="details tech-details">
@@ -233,8 +265,8 @@ function GitStatus({
           {eligible && (
             <Button variant="quiet" icon="copy" onClick={actions.copyReview}>Скопировать промпт для проверки</Button>
           )}
-          {task.route === 'technical' && (
-            <p className="small muted">Эту версию проверяет технический ответственный.</p>
+          {task.route === 'technical' && !decision && (
+            <p className="small muted">Техническое ревью проводит владелец, технический администратор или руководитель под личную ответственность.</p>
           )}
           {p?.manual && <p className="small muted">Ручная привязка{p.manual.reason && <> · {p.manual.reason}</>}</p>}
           {task.handoff && (
@@ -242,7 +274,7 @@ function GitStatus({
               Результат проверил {userName(task.handoff.by)} — {date(task.handoff.at)}
             </p>
           )}
-          {task.approval?.head === p?.head && task.approval && (
+          {task.approval?.head === p?.head && task.approval && task.approval.source !== 'lead' && (
             <>
               <p className="small muted">
                 Ревью записал {userName(task.approval.by)} — {date(task.approval.at)}

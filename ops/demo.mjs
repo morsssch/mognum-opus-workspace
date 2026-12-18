@@ -69,7 +69,7 @@ if (!w.settings('demoSeeded')) {
       ['guide','Как передать задачу на ревью','team-review.md'],
       ['decision','Ветки для экспериментов','decision-history.md']
     ]) {
-      const body = readFileSync(new URL('../examples/'+filename,import.meta.url),'utf8');
+      const body = readFileSync(new URL('../examples/'+filename,import.meta.url),'utf8').replace(/\r\n/g,'\n');
       const entry = w.propose(owner,'document',{requestId:randomUUID(),category,title,body,baseRev:0,reason:'Данные для локального прогона'});
       w.resolve(owner,entry.id,{action:'accept'});
     }

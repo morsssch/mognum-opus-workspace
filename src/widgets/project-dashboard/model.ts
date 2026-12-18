@@ -1,5 +1,5 @@
 import { latest } from '../../entities/document';
-import { canReviewTask, columns, priorityOrder } from '../../entities/task';
+import { canLeadApproveTask, canReviewTask, columns, priorityOrder } from '../../entities/task';
 import type { Release, Snapshot, Task, TaskStatus } from '../../shared/api/contracts';
 
 const needsAttention = new Set<TaskStatus>(['incident', 'changes', 'behind', 'stale', 'closed']);
@@ -19,7 +19,7 @@ export function projectDashboard(snapshot: Snapshot) {
   const own = tasks.filter((task) => task.assignee === user.id && !task.completed).sort(taskOrder);
   const available = tasks.filter((task) => task.status === 'backlog').sort(priorityOrder);
   const review = tasks
-    .filter((task) => task.status === 'review' && canReviewTask(task, user))
+    .filter((task) => task.status === 'review' && (canReviewTask(task, user) || canLeadApproveTask(task, snapshot)))
     .sort(taskOrder);
   const counts = columns.map(([id, label, states]) => ({
     id,

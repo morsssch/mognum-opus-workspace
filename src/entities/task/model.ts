@@ -1,5 +1,5 @@
 import { api } from '../../shared/api/client';
-import type { Priority, Task, TaskAction, TaskStatus, User } from '../../shared/api/contracts';
+import type { Priority, Snapshot, Task, TaskAction, TaskStatus, User } from '../../shared/api/contracts';
 import type { StatusTone } from '../../shared/ui';
 
 export const statuses = {
@@ -57,6 +57,23 @@ export function canReviewTask(task: Task, user: User) {
     ? tech
     : tech || user.role === 'lead' || task.reviewer === user.id;
 }
+export function canLeadApproveTask(task: Task, { user, people }: Snapshot) {
+  const pr = task.pr;
+  return task.leadApprovalAvailable === true && task.route === 'technical' && task.status === 'review' &&
+    !!task.reviewRef && !task.archivedAt && !task.completed && !task.syncError &&
+    pr?.state === 'open' && !pr.draft && !pr.merged && !!pr.head && !!pr.baseHead &&
+    (pr.checks === 'passed' || pr.checks === 'disabled') &&
+    user.scope === 'human' && user.role === 'lead' && !!user.github?.trim() &&
+    people.some(member => member.id === user.id && member.active === 1);
+}
+
+export function leadDecision(task: Task, user: User) {
+  const approval = task.completed ? task.completed.approval : task.status === 'approved' ? task.approval : null;
+  if (approval?.source !== 'lead') return null;
+  const mine = user.role === 'lead' && approval.by === user.id && !!user.github && approval.github === user.github;
+  return { ...approval, mine };
+}
+
 export const changeTask = (task: Task, action: TaskAction, data: Record<string, unknown> = {}) =>
   api(`/tasks/${task.id}/${action}`, { ...data, rev: task.rev });
 export function applicableReviews(task: Task) {

@@ -354,7 +354,7 @@ test('MCP оставляет решение ревью и настройки а�
   assert.ok(tools.includes('propose_document_change'));
   assert.ok(tools.includes('claim_task'));
   assert.ok(tools.includes('release_task'));
-  for (const method of ['approve_task','update_account','submit_work_report','submit_review_report']) {
+  for (const method of ['approve_task','lead_approve_task','update_account','submit_work_report','submit_review_report']) {
     assert.equal(tools.includes(method),false);
     assert.equal(h.good(await h.call(key,method,{taskId:task.id})).result.isError,true);
   }
@@ -625,6 +625,205 @@ test('технический маршрут распознаёт защищён�
   h.good(await h.approve('slava',task.id));
   assert.equal(h.fetchTask(task.id).status,'approved');
 });
+
+function leadDecision(task) {
+  return {
+    rev:task.rev, head:task.pr.head, base:task.pr.baseHead, reviewRef:task.reviewRef,
+    confirmed:true, note:'Проверил миграцию сохранений и возможность отката.',
+  };
+}
+
+test('руководитель отдельно принимает свой технический PR до слияния и оставляет одно решение',async t => {
+  const h=await harness(t);
+  const {task,pr}=await h.attached({assignee:'artur'},{author:'artur-fixture',files:[{filename:'src/server/save.ts'}]});
+  const input=leadDecision(task);
+  assert.equal(task.route,'technical');
+  assert.equal(task.leadApprovalAvailable,true);
+  assert.equal((await h.approve('artur',task.id)).code,403);
+  const accepted=h.good(await h.change('artur',task.id,'lead-approve',input));
+  assert.equal(accepted.status,'approved');
+  assert.equal(accepted.leadApprovalAvailable,false);
+  assert.equal(accepted.approval.source,'lead');
+  assert.equal(accepted.approval.by,'artur');
+  assert.equal(accepted.approval.github,'artur-fixture');
+  assert.equal(accepted.approval.assignee,task.assignee);
+  assert.equal(accepted.approval.note,input.note);
+  assert.equal(accepted.approval.route,'technical');
+  assert.equal(accepted.approval.head,pr.head);
+  assert.equal(accepted.approval.base,pr.basedOn);
+  assert.equal(accepted.approval.pr,pr.number);
+  assert.equal(accepted.approval.attempt,task.attempt);
+  assert.equal(accepted.approval.branch,task.branch);
+  const event=accepted.history.at(-1);
+  assert.equal(event.by,'artur');
+  for (const detail of ['#'+pr.number,pr.head,pr.basedOn,input.note]) assert.ok(event.text.includes(detail),detail);
+  assert.equal((await h.change('artur',task.id,'lead-approve',input)).code,409);
+  assert.deepEqual(h.fetchTask(task.id).history,accepted.history);
+  h.fake.merge(pr,'artur-fixture');
+  const done=await h.sync.refresh(pr.number);
+  assert.equal(done.status,'done');
+  assert.equal(done.completed.by,'artur');
+  assert.deepEqual(done.completed.approval,accepted.approval);
+  assert.deepEqual((await h.sync.refresh(pr.number)).completed,done.completed);
+});
+
+test('личное решение требует роли руководителя, привязанного GitHub, причины и подтверждения человека',async t => {
+  const h=await harness(t);
+  const {task}=await h.attached({risk:'technical'});
+  const input=leadDecision(task);
+  for (const who of ['owner','andrey','slava']) {
+    assert.equal((await h.change(who,task.id,'lead-approve',input)).code,403,who);
+  }
+  for (const invalid of [{confirmed:false},{confirmed:'true'},{note:'  '},{note:undefined}]) {
+    assert.equal((await h.change('artur',task.id,'lead-approve',{...input,...invalid})).code,400);
+  }
+  const actor={id:'artur',role:'lead',github:'artur-fixture',scope:'human'};
+  const decide=who=>h.workspace.changeTask(who,task.id,'lead-approve',input);
+  assert.throws(()=>decide({...actor,scope:'agent'}),{status:403});
+  h.good(await h.post('owner','/members/artur',{github:''}));
+  h.cookies.artur=await h.login('artur');
+  assert.equal((await h.change('artur',task.id,'lead-approve',input)).code,403);
+  h.good(await h.post('owner','/members/artur',{github:actor.github,role:'member'}));
+  assert.throws(()=>decide(actor),{status:403});
+  h.good(await h.post('owner','/members/artur',{role:'lead',active:false}));
+  assert.throws(()=>decide(actor),{status:403});
+  assert.equal(h.fetchTask(task.id).approval,undefined);
+});
+
+test('при отключённом Checks API руководитель отдельно подтверждает CI чужого технического PR',async t => {
+  const h=await harness(t,':memory:',githubFixture(),{required:[]});
+  const {task,pr}=await h.attached({risk:'technical'});
+  assert.equal(task.pr.checks,'disabled');
+  const input=leadDecision(task);
+  for (const ciConfirmed of [undefined,false,'true']) {
+    assert.equal((await h.change('artur',task.id,'lead-approve',{...input,ciConfirmed})).code,400);
+  }
+  const accepted=h.good(await h.change('artur',task.id,'lead-approve',{...input,ciConfirmed:true}));
+  assert.equal(accepted.approval.ciConfirmed,true);
+  h.fake.merge(pr,'artur-fixture');
+  const done=await h.sync.refresh(pr.number);
+  assert.equal(done.status,'done');
+  assert.deepEqual(done.completed.approval,accepted.approval);
+});
+
+test('руководитель не может обойти проверки PR, неполные данные или запрос доработки',async t => {
+  const fake=githubFixture();
+  const h=await harness(t,':memory:',fake,{required,request:async (url,options)=>{
+    const response=await fake.request(url,options);
+    if (!url.includes('/files?')) return response;
+    return Response.json((await response.json()).slice(0,1));
+  }});
+  const blocked=async (task,reason)=>{
+    assert.equal(task.leadApprovalAvailable,false,reason);
+    const result=await h.change('artur',task.id,'lead-approve',{...leadDecision(task),ciConfirmed:true});
+    assert.equal(result.code,409,reason);
+    assert.equal(h.fetchTask(task.id).approval,undefined,reason);
+  };
+  await blocked((await h.attached()).task,'Обычный PR');
+  for (const [reason,override] of [
+    ['Черновик',{draft:true}],['Конфликт',{mergeable:false}],['Неизвестны конфликты',{mergeable:null}],
+    ['Отставание',{basedOn:'a'.repeat(40)}],['Проверки идут',{check:'pending'}],['Сбой CI',{check:'failed'}],
+    ['Пустой список файлов',{files:[]}],['Неполный список файлов',{files:[{filename:'AGENTS.md'},{filename:'server.ts'}]}],
+  ]) {
+    const {task}=await h.attached({risk:'technical'},override);
+    await blocked(task,reason);
+  }
+  const {task,pr}=await h.attached({risk:'technical'});
+  const changes=h.good(await h.change('slava',task.id,'changes',{head:pr.head,base:task.pr.baseHead,note:'Исправить миграцию.'}));
+  await blocked(changes,'Запрос доработки');
+  const repeated=h.good(await h.handoff(task.id));
+  assert.equal(repeated.status,'changes');
+  assert.equal(repeated.changes.note,changes.changes.note);
+  await blocked(repeated,'Повторная передача того же SHA');
+  const edited=h.good(await h.change('artur',task.id,'edit',{
+    title:task.title,assignee:task.assignee,reviewer:task.reviewer,criteria:'Проверить старые сохранения.',
+  }));
+  assert.equal(edited.status,'changes');
+  await blocked(edited,'Изменение критериев при том же SHA');
+  h.fake.commit(pr,'passed');
+  assert.equal((await h.sync.refresh(pr.number)).leadApprovalAvailable,true);
+});
+
+test('решение руководителя требует сверки, актуальной версии, привязки и попытки даже при одинаковом SHA',async t => {
+  const h=await harness(t);
+  const {task,pr}=await h.attached({risk:'technical'});
+  const decide=(item,overrides={})=>h.change('artur',task.id,'lead-approve',{...leadDecision(item),...overrides});
+  h.fake.base.unavailable=true;
+  assert.equal((await decide(task)).code,502);
+  assert.equal(h.fetchTask(task.id).leadApprovalAvailable,false);
+  h.fake.base.unavailable=false;
+  const current=await h.sync.refresh(pr.number);
+  for (const wrong of [{head:'a'.repeat(40)},{base:'b'.repeat(40)},{reviewRef:undefined}]) {
+    assert.equal((await decide(current,wrong)).code,409);
+  }
+  h.good(await decide(current));
+  h.fake.commit(pr,'passed');
+  const changed=await h.sync.refresh(pr.number);
+  assert.equal(changed.approval,undefined);
+  h.good(await decide(changed));
+  h.fake.base.develop='f'.repeat(40);
+  const behind=await h.sync.refresh(pr.number);
+  assert.equal(behind.approval,undefined);
+  pr.state='closed';
+  await h.sync.refresh(pr.number);
+  const next=h.good(await h.change('andrey',task.id,'replace'));
+  const updated=h.fake.newPR(next,'andrey-fixture',{head:pr.head,check:'passed'});
+  const replacement=await h.sync.refresh(updated.number);
+  assert.notEqual(replacement.attempt,task.attempt);
+  assert.notEqual(replacement.branch,task.branch);
+  assert.equal((await decide(replacement,{reviewRef:behind.reviewRef})).code,409);
+  assert.equal(h.fetchTask(task.id).approval,undefined);
+});
+
+test('слияние руководителем без предварительного решения остаётся инцидентом при повторной сверке',async t => {
+  const h=await harness(t);
+  const {task,pr}=await h.attached({risk:'technical',assignee:'artur'},{author:'artur-fixture'});
+  h.fake.merge(pr,'artur-fixture');
+  assert.equal((await h.change('artur',task.id,'lead-approve',leadDecision(task))).code,409);
+  const incident=h.fetchTask(task.id);
+  assert.equal(incident.status,'incident');
+  assert.equal(incident.leadApprovalAvailable,false);
+  assert.equal((await h.change('artur',task.id,'lead-approve',leadDecision(incident))).code,409);
+  const refreshed=await h.sync.refresh(pr.number);
+  assert.equal(refreshed.status,'incident');
+  assert.equal(refreshed.approval,undefined);
+  assert.equal(refreshed.completed,undefined);
+});
+
+test('снятие роли отзывает личное решение, возврат роли его не восстанавливает',async t => {
+  const h=await harness(t);
+  const {task,pr}=await h.attached({assignee:'artur',risk:'technical'},{author:'artur-fixture'});
+  const accepted=h.good(await h.change('artur',task.id,'lead-approve',leadDecision(task)));
+  h.good(await h.post('owner','/members/artur',{role:'member'}));
+  const revoked=h.fetchTask(task.id);
+  assert.equal(revoked.status,'review');
+  assert.equal(revoked.approval,undefined);
+  assert.ok(revoked.rev>accepted.rev);
+  h.good(await h.post('owner','/members/artur',{role:'lead'}));
+  h.fake.merge(pr,'artur-fixture');
+  assert.equal((await h.sync.refresh(pr.number)).status,'incident');
+});
+
+test('слияние по решению руководителя сверяет человека, HEAD, первого родителя, файлы и CI',async t => {
+  const h=await harness(t);
+  h.good(await h.post('owner','/members/andrey',{role:'lead'}));
+  for (const [reason,change,merger='artur-fixture'] of [
+    ['Другой руководитель',()=>{},'andrey-fixture'],
+    ['Смена HEAD',pr=>h.fake.commit(pr,'passed')],
+    ['Смена базы',()=>{h.fake.base.develop='d'.repeat(40);}],
+    ['Повторная проверка не прошла',pr=>{pr.check='failed';}],
+    ['Пропал список файлов',pr=>{pr.files=[];}],
+  ]) {
+    const {task,pr}=await h.attached({assignee:'artur',risk:'technical'},{author:'artur-fixture'});
+    h.good(await h.change('artur',task.id,'lead-approve',leadDecision(task)));
+    change(pr);
+    h.fake.merge(pr,merger);
+    const updated=await h.sync.refresh(pr.number);
+    assert.equal(updated.status,'incident',reason);
+    assert.equal(updated.completed,undefined,reason);
+  }
+});
+
 test('старая ветка и новый SHA обнуляют решение, текущие проверки обязательны',async t => {
   const h=await harness(t);
   const {task,pr}=await h.attached();

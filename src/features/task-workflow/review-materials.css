@@ -86,6 +86,22 @@ dialog:has(.review-dialog-content) {
 .review-dialog-content textarea {
   min-height: 0;
 }
+.lead-approval {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lead-approval .notice {
+  margin-bottom: 0;
+}
+.lead-approval ul {
+  max-height: 10rem;
+  overflow: auto;
+  margin: var(--space-1) 0 0;
+  padding-inline-start: var(--space-5);
+}
+.lead-approval .tick input {
+  flex: none;
+}
 
 
 .report-kept-files {

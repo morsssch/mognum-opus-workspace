@@ -37,7 +37,7 @@ export type TaskStatus =
   | 'released'
   | 'incident';
 export type TaskAction =
-  'claim' | 'release' | 'assign' | 'replace' | 'edit' | 'attachments' | 'result' | 'comment' | 'handoff' | 'approve' | 'changes' | 'archive' | 'restore';
+  'claim' | 'release' | 'assign' | 'replace' | 'edit' | 'attachments' | 'result' | 'comment' | 'handoff' | 'approve' | 'lead-approve' | 'changes' | 'archive' | 'restore';
 export type Priority = 'low' | 'normal' | 'high';
 export type ReviewRoute = 'routine' | 'technical';
 
@@ -109,7 +109,8 @@ interface ReviewApproval extends EventActor {
   base: string | null;
   note: string;
   route: ReviewRoute;
-  source?: 'github';
+  source?: 'github' | 'lead';
+  github?: string;
 }
 export interface Release {
   tag: string;
@@ -162,6 +163,7 @@ export interface Task {
   pr?: GitHubPullRequest;
   syncError?: string;
   reviewRef: string | null;
+  leadApprovalAvailable?: boolean;
   protectedChanges: string[];
   completed?: CompletedTask;
 }

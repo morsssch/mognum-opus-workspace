@@ -1,12 +1,12 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import type { InboxItem, Task, TaskAction } from '../../shared/api/contracts';
-import { api } from '../../shared/api/client';
+import { api, HttpError } from '../../shared/api/client';
 import { developmentPrompt, reviewPrompt } from '../../shared/lib/task-prompts.mjs';
 import { navigate } from '../../shared/lib/router';
 import { errorMessage, requestId } from '../../shared/lib/format';
-import { Area, Button, DisclosureSummary, ExternalLink, Icon, Markdown, Tick } from '../../shared/ui/index';
+import { Area, Button, DisclosureSummary, ExternalLink, Icon, Markdown, Notice, Tick } from '../../shared/ui/index';
 import { useCopy, useDialog, useNotice, type DialogSubmit, type FormValues } from '../../shared/ui/Feedback';
-import { changeTask, canEditTaskDescription, TaskStatus } from '../../entities/task';
+import { changeTask, canEditTaskDescription, canLeadApproveTask, TaskStatus } from '../../entities/task';
 import { AttachmentList } from '../../shared/ui/AttachmentList';
 import { TaskForm } from './TaskForm';
 export { WorkReport } from './WorkReport';
@@ -304,6 +304,63 @@ export function useTaskWorkflow(task?: Task, boardHref?: string) {
       async (_, formData) => change('attachments', {files:await selectedFiles(formData)}, 'Файлы прикреплены.'),
       'Прикрепить',
     ),
+    leadApprove: () => {
+      if (!task?.pr || !canLeadApproveTask(task, snapshot)) return;
+      const { pr, reviewRef } = task;
+      const manualCI = pr.checks === 'disabled';
+      let decision: Promise<Task> | undefined;
+      form(
+        'Решение руководителя · ' + task.number,
+        <div className="review-dialog-content lead-approval">
+          <div className="review-dialog-heading">
+            <h3>{task.title}</h3>
+            <p className="small">PR #{pr.number} · <code>{pr.head}</code></p>
+            <p className="small">{pr.base} · <code>{pr.baseHead}</code></p>
+          </div>
+          <Notice>
+            {task.assignee === snapshot.user.id && <strong>Вы принимаете собственную работу. </strong>}
+            Вы берёте на себя техническое ревью. Команда увидит ваше имя и причину решения.
+            Затем вам нужно будет выполнить Merge в GitHub из аккаунта @{snapshot.user.github}.
+          </Notice>
+          <section>
+            <h4>Защищённые файлы</h4>
+            {task.protectedChanges.length ? (
+              <ul aria-label="Защищённые файлы">
+                {task.protectedChanges.map(file => <li key={file}><code>{file}</code></li>)}
+              </ul>
+            ) : <p className="small muted">В списке изменений нет защищённых файлов.</p>}
+          </section>
+          <div className="review-dialog-links">
+            <a href={'#task/' + task.id} onClick={close}>Карточка задачи</a>
+            {!snapshot.demo && (
+              <ExternalLink href={`https://github.com/${snapshot.repo}/pull/${pr.number}/files`}>Изменения в GitHub</ExternalLink>
+            )}
+          </div>
+          <Area name="note" label="Причина решения" rows={3} placeholder="Что вы проверили и почему принимаете PR" />
+          {manualCI && (
+            <Tick name="ciConfirmed" required>Я проверил в GitHub, что CI прошёл для этого коммита</Tick>
+          )}
+          <Tick name="confirmed" required>Принимаю этот PR под личную ответственность</Tick>
+        </div>,
+        (data, fields) => {
+          if (decision) return decision;
+          const note = data.note?.trim();
+          if (!note) throw new Error('Укажите причину решения.');
+          if (!fields.has('confirmed')) throw new Error('Подтвердите личную ответственность.');
+          if (manualCI && !fields.has('ciConfirmed')) throw new Error('Подтвердите проверку CI в GitHub.');
+          // Keep the version shown in the dialog. A conflict requires opening a new dialog.
+          decision = change('lead-approve', {
+            head: pr.head, base: pr.baseHead, reviewRef, confirmed: true, note,
+            ...(manualCI && { ciConfirmed: true }),
+          }, 'Решение записано. Выполните Merge в GitHub из своего аккаунта.').catch(error => {
+            if (!(error instanceof HttpError && error.status === 409)) decision = undefined;
+            throw error;
+          });
+          return decision;
+        },
+        'Подтвердить решение',
+      );
+    },
     review: () => {
       if (!task?.pr || !task.reviewRef) return;
       const pr = task.pr;
